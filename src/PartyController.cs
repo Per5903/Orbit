@@ -29,7 +29,7 @@ partial class Orbit {
     }
     void ClearPartySettings(){
         partyLink=partyLeaderName="";partyLinkTime=0;
-        partyRoute=PartyRoute.Game;ResetPartyCode();gpoGroup.Clear();
+        ForgetLobby();partyRoute=PartyRoute.Game;ResetPartyCode();gpoGroup.Clear();
     }
     static Journey BuildParty(List<Profile> list,string place,PartyRoute route,string leaderNick,string link,bool eco){
         if(!ValidRoster(list))throw new ArgumentException("Выберите от двух до пяти разных профилей.");
@@ -85,20 +85,28 @@ partial class Orbit {
         if(DemoBlocked()||closedApp||PlayingBusy())return;
         ForgetExpiredInvite();
         var list=Roster(data);
+        if(!LobbyReady(list))return;
+        var original=partyRoute==PartyRoute.Gpo&&lobbyMode!=LobbyMode.Off?preparedNames:new LobbyNames(list);
         var run=BuildParty(list,FivePlace,partyRoute,partyLeaderName,partyLink,partyEconomy);
         UpdatePlayers();
         if(sessions.Count>0||webLife.Draining!=0){notice.Text="Завершите вход и закройте страницы сайта перед стартом.";return;}
         string why=HoldLaunch(0,false);
         if(why!=""){notice.Text=why;return;}
-        string selection=String.Join(", ",list.Select(p=>"@"+p.Name));
+        string selection=String.Join(", ",list.Select(p=>"@"+original.Actual(p.Key)));
         string caution="Roblox запрещает запуск нескольких клиентов на одном устройстве сторонними программами. Возможны ограничения аккаунтов.\n\n";
         var choice=run.GroupEco?"Экономия разрешена только для новых фоновых окон группы. Лидер защищён.":"Параметры оптимизации останутся прежними.";
+        if(run.Route==PartyRoute.Gpo&&lobbyMode!=LobbyMode.Off){
+            choice+="\n\n"+LobbyTitle(lobbyMode)+"   ·   "+GpoTargetLabel()+
+                ". Orbit передаст код в поля Server Code только выбранных окон и сверит ID сервера."+
+                (lobbyMode==LobbyMode.Team?" Лидер отправит приглашения указанным участникам, остальные примут приглашения от него.":"")+
+                " При недоступном меню процесс остановится.";
+        }
         if(!Confirm(caution+PlaceLabel(data,run.Place)+"\n"+selection+"\n\n"+choice+"\n\nЗапустить группу?"))return;
         // A modal dialog pumps messages. Re-evaluate the whole precondition after confirmation.
         ForgetExpiredInvite();
         UpdatePlayers();
         if(closedApp||PlayingBusy()||sessions.Count!=0||webLife.Draining!=0||
-           !list.SequenceEqual(Roster(data))||run.Place!=FivePlace||run.Route!=partyRoute||
+           !list.SequenceEqual(Roster(data))||!original.Same(Roster(data))||!LobbyReady(list)||run.Place!=FivePlace||run.Route!=partyRoute||
            run.Route==PartyRoute.Invite&&String.IsNullOrEmpty(partyLink)){
             notice.Text="Условия запуска изменились. Проверьте состав и настройки.";return;
         }
@@ -107,11 +115,12 @@ partial class Orbit {
         try{
             run.Session=PartySession.Open(list.Count);
             plan=run;partyLink="";partyLinkTime=0;
-            ClearPreviousMembers();gpoGroup.Start();
+            ClearPreviousMembers();gpoGroup.Start();lobbyStatus="";
+            lobbyNames=run.Route==PartyRoute.Gpo?original:null;
             Navigate(FiveTab);ContinueJourney();
         }catch{
             if(plan==run)plan=null;
-            ReleaseParty(run);
+            ReleaseParty(run);ForgetLobby();
             Draw();throw;
         }
     }

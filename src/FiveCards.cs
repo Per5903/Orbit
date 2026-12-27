@@ -80,9 +80,11 @@ partial class Orbit {
 
         string key=LinkedKey(p);
         Button action=null;
-        if(key!=null){
+        if(key!=null&&!LobbyBusy&&(!gpoGroup.Active||ConfirmedGpo(p,key))){
             int pid=seen[key];
-            action=LabelButton("\uE7F4","На экран",()=>WithPlayer(pid,key,FocusGame),"#1D433D",Mint);
+            action=LabelButton("\uE7F4","На экран",delegate{
+                if(!gpoGroup.Active||CanMarkGpo(p,key))WithPlayer(pid,key,FocusGame);
+            },"#1D433D",Mint);
             action.ToolTip="Перейти к @"+p.Name+"  ·  PID "+pid;
         }else if(run!=null&&run.Current.Account.Key==p.Key&&(run.Opened!=null||!run.Requested)){
             action=Btn(run.Stopped||run.Opened==null?"Продолжить":"К странице",ContinueJourney,"#4A3E74","#E4DBFF");
@@ -127,7 +129,7 @@ partial class Orbit {
                 active&&run.Requested?"Запуск Player":active&&run.Opened==null?"Ожидание":
                 active?(run.Fast&&run.Opened.Quiet?"Запуск":"На сайте"):
                 sessions.ContainsKey(p.Key)?"Сайт открыт":"Не запущен";
-            if(partyRoute==PartyRoute.Gpo&&gpoGroup.Bound(p.Key,key)){
+            if(partyRoute==PartyRoute.Gpo&&ConfirmedGpo(p,key)){
                 text=gpoGroup.InTeam(p.Key)?"Пати отмечено":gpoGroup.OnServer(p.Key)?"Вход отмечен":
                     run!=null?"Меню GPO":"Проверьте вход";
                 lost=false;online=gpoGroup.OnServer(p.Key);

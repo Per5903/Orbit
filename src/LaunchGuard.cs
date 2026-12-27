@@ -40,7 +40,7 @@ partial class Orbit {
     void RateLimited(){SetPause(true,LimitHint);}
     void SetPause(bool value,string hint){
         if(!value&&playerDialogOpen){Warn("Сначала закройте сообщение Player. Затем подождите обновления списка окон.");return;}
-        pausedByUser=value;
+        pausedByUser=value;if(value)StopLobby();
         if(value&&flight.Active)flight.Ambiguous();
         if(value&&plan!=null&&plan.Fast){
             plan.Stopped=true;

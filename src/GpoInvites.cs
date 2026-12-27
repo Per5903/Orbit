@@ -77,7 +77,8 @@ partial class Orbit {
                     AutomationProperties.SetName(verified,"Сверил ник @"+nick+" в GPO");
                     var copy=Btn("Копировать",delegate{
                         if(Isolated||closedApp||partyRoute!=PartyRoute.Gpo||FivePlace!=GpoPlace||
-                           !ConfirmedInvite(Roster(data),gpoGroup,target,leader,key,nick,verified.IsChecked==true)){
+                           !CanMarkGpo(roster[0],LinkedKey(roster[0]))||!CanMarkGpo(p,LinkedKey(p))||
+                            !ConfirmedInvite(Roster(data),gpoGroup,target,leader,key,nick,verified.IsChecked==true)){
                             result.Text="Состав или отметки изменились. Закройте список и откройте его заново.";
                             return;
                         }

@@ -36,7 +36,7 @@ partial class Orbit {
     void FivePage(){
         var roster=Roster(data);
         var run=plan!=null&&plan.Five?plan:null;
-        bool canChange=plan==null&&sampling==null&&comparison==null;
+        bool canChange=!LobbyBusy&&plan==null&&sampling==null&&comparison==null;
         var pick=LabelButton(GlyphFor("Игры"),"Сменить игру",FiveGame,"#3B3452","#E6DDFF");
         pick.IsEnabled=canChange&&!gpoGroup.Active;
         var heading=T(PlaceLabel(data,FivePlace),18,White,true);

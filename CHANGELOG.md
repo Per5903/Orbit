@@ -1,5 +1,13 @@
 # Release history
 
+## 1.13.0-preview.2 (local, unreleased)
+
+- Added an opt-in experimental Windows UI Automation path for private server entry and party invitations. It requires exact controls, explicit role labels and shared room IDs. Compatibility with the live GPO client is unknown.
+- Added a read-only menu check before the next Player, a stop control, and optional per-run usernames that leave saved labels unchanged.
+- Added isolated WPF discovery checks, a mock action target and synthetic five-player flow tests. No real GPO interaction or FPS measurements.
+
+В GPO появился экспериментальный режим «Вход + пати». Если Windows не видит меню лидера, очередь остановится перед запуском остальных профилей. Работа в самой GPO не подтверждена. [Условия и ограничения](docs/party.md).
+
 ## 1.13.0-preview.1 (local, unreleased)
 
 - Added an experimental queue for two through five selected profiles with a clean start, a leader, a shared Roblox invitation option and a guided GPO menu.

@@ -104,8 +104,23 @@ partial class Orbit {
                 !CanParkMember("42-8","41-6",42,41,false,true,true,false)&&
                 !CanParkMember("42-8","41-6",42,41,true,true,true,true)&&
                 !CanParkMember("42-8","41-6",42,41,true,true,false,false),"Only a confirmed, opted-in background member can be parked");
+            await GpoAccessibleTests();await GpoFlowTests();
             PartyEconomyTests(Check);
             GpoGroupTests(list);GpoInviteTests(Check);
+            var expected=list.Select(x=>x.Name).ToArray();expected[0]="TestAlias";
+            var frozen=new LobbyNames(list,expected);
+            expected[0]="Renamed";
+            Check(frozen.Actual(list[0].Key)=="TestAlias"&&list[0].Name!="TestAlias"&&frozen.Same(list)&&
+                !frozen.Same(list.AsEnumerable().Reverse().ToList()),"Session nicknames preserve the catalog and freeze the original leader");
+            expected[1]="RENAMED";
+            Check(FailsInput(()=>new LobbyNames(list,expected))&&FailsInput(()=>new LobbyNames(list,new[]{"Bad Name"})),
+                "Conflicting real player names and incorrect roster sizes rejected");
+            Check(CanUseLobby(LobbyMode.Team,GpoTarget.FirstSea)&&CanUseLobby(LobbyMode.Team,GpoTarget.SecondSea)&&
+                CanUseLobby(LobbyMode.Server,GpoTarget.TradeHub)&&!CanUseLobby(LobbyMode.Team,GpoTarget.TradeHub)&&
+                !CanUseLobby(LobbyMode.Server,GpoTarget.InGame),"Party modes constrained to explicit compatible destinations");
+            Check(LobbyPort.ValidPeer(GpoFlow.Op.Invite,0,4,5)&&LobbyPort.ValidPeer(GpoFlow.Op.Accept,4,0,5)&&
+                !LobbyPort.ValidPeer(GpoFlow.Op.Accept,4,3,5)&&!LobbyPort.ValidPeer(GpoFlow.Op.Invite,2,4,5)&&
+                !LobbyPort.ValidPeer(GpoFlow.Op.Invite,0,5,5),"Only the leader can invite and only followers can accept from the leader");
             var held=new LaunchFlight();
             Check(held.Begin(new string[0],"own",1)&&!held.DispatchFailed("other",true)&&held.Pending&&
                 held.DispatchFailed("own",true)&&!held.Pending,"Only a matching unsent launch can release a reservation immediately");
@@ -123,9 +138,19 @@ partial class Orbit {
             Check(scroll.ExtentWidth<=scroll.ViewportWidth+2&&tools.ActualWidth>0,"Narrow group page has no horizontal scroll");
             ChoosePartyRoute(PartyRoute.Gpo);await Task.Delay(100);ExampleShot("party-gpo-small.png");
             Check(FivePlace==GpoPlace&&partyRoute==PartyRoute.Gpo&&partyLeaderName==""&&!HasPartyCode,"GPO selection clears prior leader and does not invent a private code");
-            gpoGroup.SetTarget(GpoTarget.FirstSea);Draw();
+            gpoGroup.SetTarget(GpoTarget.FirstSea);
+            lobbyMode=LobbyMode.Team;preparedNames=new LobbyNames(list);
+            gpo.Index=1;
+            Check(NeedsLobbyCheck(gpo)&&!await CheckPriorMenu(gpo,1),"An isolated menu probe cannot inspect a real client or skip the first check");
+            gpo.LobbyChecks=1;
+            Check(!NeedsLobbyCheck(gpo)&&!NeedsLobbyCheck(normal),"One successful check permits one queue transition");
+            gpo.Index=0;gpo.LobbyChecks=0;
+            ExerciseForm(LobbySettings,f=>f.Shot("gpo-automation.png"));
+            Check(GetLobbyTargets()==null&&!LobbyReady(list)&&!LobbyBusy,"Demonstration cannot acquire a target or skip the missing code");
+            Draw();
             Width=1210;Height=812;await Task.Delay(160);ExampleShot("party-gpo.png");
             ExerciseForm(ChooseGpoTarget,f=>f.Shot("gpo-targets.png"));
+            lobbyMode=LobbyMode.Off;preparedNames=null;
             for(int i=0;i<4;i++){
                 string key=(606+i)+"-"+(9000+i);
                 gpoGroup.Add(list[i].Key,key);

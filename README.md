@@ -1,6 +1,6 @@
 # Orbit
 
-**1.13.0-preview.1** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
+**1.13.0-preview.2** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
 
 Здесь находится экспериментальная версия. Ссылка ниже ведёт на стабильную 1.12.0. / This source tree contains a preview. The download below is for stable 1.12.0.
 

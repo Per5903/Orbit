@@ -74,7 +74,7 @@ try {
     }
 } finally { $archive.Dispose() }
 
-$references = @('PresentationCore','PresentationFramework','WindowsBase') | ForEach-Object {
+$references = @('PresentationCore','PresentationFramework','WindowsBase','UIAutomationClient','UIAutomationTypes') | ForEach-Object {
     "/r:$framework\WPF\$_.dll"
 }
 $flags = @(

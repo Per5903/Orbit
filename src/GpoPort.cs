@@ -1,0 +1,155 @@
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Security;
+using System.Threading;
+using System.Threading.Tasks;
+using Op=GpoFlow.Op;
+using Result=GpoAccessible.Result;
+
+partial class Orbit {
+    // All UIA references stay on a worker. No desktop enumeration, clipboard
+    // use, foreground changes, keyboard messages, mouse input or screen scraping.
+    sealed class GpoWindow {
+        public readonly int Pid;
+        public readonly IntPtr Handle;
+        public readonly string Native,Owner,Nick;
+        public GpoWindow(int pid,IntPtr hwnd,string native,string owner,string nick){
+            Pid=pid;Handle=hwnd;Native=native;Owner=owner;Nick=nick;
+        }
+        public bool Same(){
+            if(Isolated||Handle==IntPtr.Zero||!LaunchFlight.Strong(Native))return false;
+            try{
+                using(var p=Process.GetProcessById(Pid)){
+                    return p.SessionId==Players.Session&&p.ProcessName=="RobloxPlayerBeta"&&
+                        LoadMeter.Key(p)==Native&&p.MainWindowHandle==Handle&&
+                        !LoadMeter.IsIconic(Handle)&&!PlayerDialog(p)&&!p.HasExited;
+                }
+            }catch{return false;}
+        }
+    }
+
+    sealed class LobbyPort {
+        static readonly string[] none=new string[0],main={"Grand Piece Online","Main Menu"},
+            servers={"Private Servers","Private Servers / Friends Join"},privatePanel={"Private Servers"},field={"Server Code"},
+            submit={"Join Server","Join Private Server"},choice={"Select Destination","Sea Selection","Select Sea","Select Server"},
+            worlds={"Server Info","Private Server Info"},party={"Party"},members={"Party Members"};
+        readonly GpoWindow[] windows;
+        readonly string target;
+        readonly CancellationToken cancel;
+        readonly Func<bool> fresh;
+        readonly Func<string> secret;
+        public LobbyPort(GpoWindow[] group,string world,CancellationToken stop,Func<bool> recent,Func<string> value){
+            windows=group;target=world;cancel=stop;fresh=recent;secret=value;
+        }
+        internal sealed class Answer {
+            internal readonly Result ResultCode;
+            internal readonly string Server;
+            internal Answer(Result result,string server=null){ResultCode=result;Server=server;}
+        }
+        internal static bool ValidPeer(Op op,int slot,int peer,int total){
+            if(total<2||total>5||slot<0||slot>=total)return false;
+            if(op==Op.Invite)return slot==0&&peer>0&&peer<total;
+            if(op==Op.Accept)return slot!=0&&peer==0;
+            if(op==Op.Membership)return peer>=0&&peer<total&&peer!=slot&&(peer==0||slot==0);
+            return peer==-1;
+        }
+        static readonly Answer denied=new Answer(Result.Unsafe);
+        internal Answer Perform(GpoFlow.Step step,bool execute){
+            if(Isolated||cancel.IsCancellationRequested||!ValidPeer(step.Kind,step.Slot,step.Peer,windows.Length))return denied;
+            var w=windows[step.Slot];
+            using(var lease=Process.GetProcessById(w.Pid)){
+                if(!w.Same()||LoadMeter.Key(lease)!=w.Native)return denied;
+                return WithLease(step,execute,w,lease);
+            }
+        }
+        Answer WithLease(GpoFlow.Step step,bool execute,GpoWindow w,Process lease){
+            Func<bool> valid=()=>!cancel.IsCancellationRequested&&fresh()&&!lease.HasExited&&
+                LoadMeter.ForegroundPid(w.Handle)==w.Pid;
+            if(!valid())return denied;
+            string self="@"+w.Nick;
+            string player="Player: "+self,leader="Leader: @"+windows[0].Nick;
+            string other=step.Peer<0?"":"@"+windows[step.Peer].Nick;
+            Func<string[],string[],string[],Func<string>,bool,Result> probe=(scope,labels,buttons,value,act)=>
+                GpoAccessible.Try(w.Handle,w.Pid,valid,scope,labels,buttons,value,act);
+            Func<string[],string[],string[],Result> actOn=(scope,labels,buttons)=>probe(scope,labels,buttons,null,execute);
+            Func<string[],string[],Result> see=(scope,labels)=>probe(scope,labels,none,null,false);
+            string id;
+            Result state;
+            switch(step.Kind){
+                case Op.Menu:
+                    return new Answer(probe(main,new[]{player},servers,null,false));
+                case Op.Open:
+                    return new Answer(actOn(main,new[]{player},servers));
+                case Op.CheckField:
+                case Op.Fill:
+                    // Keep the secret out of the discovery pass. The adapter will
+                    // call the supplier only at the final, validated write.
+                    if(step.Kind==Op.Fill&&probe(privatePanel,none,submit,null,false)!=Result.Ready)return denied;
+                    return new Answer(probe(privatePanel,none,field,secret,step.Kind==Op.Fill&&execute));
+                case Op.CheckJoin:
+                case Op.Join:
+                    if(probe(privatePanel,none,field,secret,false)!=Result.Ready)return denied;
+                    return new Answer(probe(privatePanel,none,submit,null,step.Kind==Op.Join&&execute));
+                case Op.Destination:
+                    state=see(worlds,new[]{player,target});
+                    if(state==Result.Ready)return new Answer(Result.Ready);
+                    if(state!=Result.Missing)return new Answer(state);
+                    return new Answer(actOn(choice,none,new[]{target}));
+                case Op.PickServer:
+                    if(String.IsNullOrEmpty(step.Server)||step.Slot==0)return denied;
+                    state=GpoAccessible.ReadServer(w.Handle,w.Pid,valid,out id);
+                    if(state==Result.Ready)return id==step.Server?new Answer(Result.Ready):denied;
+                    if(state!=Result.Missing)return new Answer(state);
+                    return new Answer(actOn(new[]{"Select Server","Server Selection"},none,new[]{"Join "+step.Server}));
+                case Op.World:
+                    state=GpoAccessible.ReadServer(w.Handle,w.Pid,valid,out id,player,target);
+                    return new Answer(state,id);
+            }
+            // Even when a confirmation arrives late, never operate on a different
+            // server. Verify both ends immediately before dispatch.
+            if(String.IsNullOrEmpty(step.Server))return denied;
+            state=GpoAccessible.ReadServer(w.Handle,w.Pid,valid,out id,player,target);
+            if(state!=Result.Ready)return new Answer(state);
+            if(id!=step.Server)return denied;
+            if(step.Peer>=0){
+                var peer=windows[step.Peer];
+                if(!peer.Same())return denied;
+                state=GpoAccessible.ReadServer(peer.Handle,peer.Pid,()=>!cancel.IsCancellationRequested&&fresh()&&peer.Same(),out id,"Player: @"+peer.Nick,target);
+                if(state!=Result.Ready)return new Answer(state);
+                if(id!=step.Server)return denied;
+            }
+            switch(step.Kind){
+                case Op.OpenParty:
+                    state=see(party,none);
+                    if(state!=Result.Missing)return new Answer(state);
+                    return new Answer(actOn(new[]{"HUD","Grand Piece Online"},none,party));
+                case Op.CreateParty:
+                    state=see(members,new[]{leader});
+                    if(state!=Result.Missing)return new Answer(state);
+                    if(see(members,none)!=Result.Missing)return denied;
+                    return new Answer(actOn(party,none,new[]{"Create Party"}));
+                case Op.LeaderParty:
+                    return new Answer(see(members,new[]{leader}));
+                case Op.Invite:
+                    // Never invite a whole server, match a display name, use a
+                    // search box, or reuse an invitation addressed to another user.
+                    if(see(members,new[]{leader})!=Result.Ready)return denied;
+                    state=see(members,new[]{other});
+                    if(state!=Result.Missing)return denied;
+                    return new Answer(actOn(party,none,new[]{"Invite "+other,"Invite "+other+" to Party"}));
+                case Op.Accept:
+                    return new Answer(actOn(new[]{"Party Invitation","Party Invite"},new[]{"From: "+other},new[]{"Accept","Accept Invitation"}));
+                case Op.Membership:
+                    return new Answer(see(members,new[]{leader,step.Slot==0?other:self}));
+                default:return denied;
+            }
+        }
+    }
+    static string ReadGpoCode(SecureString code){
+        if(code==null||!ValidPartyCode(code))throw new InvalidOperationException();
+        var ptr=Marshal.SecureStringToGlobalAllocUnicode(code);
+        try{return Marshal.PtrToStringUni(ptr,code.Length);}
+        finally{Marshal.ZeroFreeGlobalAllocUnicode(ptr);}
+    }
+}

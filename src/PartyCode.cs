@@ -45,7 +45,7 @@ partial class Orbit {
         var shell=Framed(field,"#13151E",2,9,"#454053");
         Gap(dialog.Body,shell);
         Gap(dialog.Body,Wrapped("3–32 символа. Латинские буквы, цифры, дефис или подчёркивание. Пароли и ссылки сюда вводить нельзя.",12),7);
-        Gap(dialog.Body,Wrapped("Только кнопка «Копировать» передаст код в буфер Windows. Его могут видеть другие приложения. Вставьте код в GPO вручную.",13),14);
+        Gap(dialog.Body,Wrapped("Только кнопка «Копировать» передаст код в буфер Windows. Его могут видеть другие приложения. Автовход использует отдельно разрешённое поле игры без буфера.",13),14);
         dialog.Loaded+=delegate{field.Focus();};
         SecureString next=null;
         try{
@@ -112,6 +112,7 @@ partial class Orbit {
     }
 
     void ResetPartyCode(){
+        StopLobby();lobbyStatus="";
         if(gpoWorldEconomy)ClearPreviousMembers();
         gpoGroup.ClearMarks();
         if(partyCode!=null){partyCode.Dispose();partyCode=null;}

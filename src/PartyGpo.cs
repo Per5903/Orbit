@@ -72,6 +72,8 @@ partial class Orbit {
     readonly GpoGroup gpoGroup=new GpoGroup();
     string GpoTargetLabel(){return TargetName(gpoGroup.Target);}
     string GpoHint(){
+        if(LobbyBusy)return "Можно остановить автовход в любой момент. Уже отправленные действия не отменяются.";
+        if(lobbyMode!=LobbyMode.Off)return "Для одной группы. Сверьте ники с игрой. Если меню не поддерживает управление через Windows, Orbit остановится.";
         return "Private Servers  →  Server Code  →  Enter. Выберите "+(gpoGroup.Target==GpoTarget.InGame?
             "один сервер для всех":GpoTargetLabel()+" во всех окнах")+". Вход и пати отмечайте вручную.";
     }
@@ -83,6 +85,8 @@ partial class Orbit {
             var pick=Btn(TargetName(value),delegate{
                 if(plan!=null||closedApp)return;
                 if(gpoWorldEconomy&&selected!=gpoGroup.Target)ClearPreviousMembers();
+                if(!CanUseLobby(lobbyMode,selected))lobbyMode=LobbyMode.Off;
+                if(gpoGroup.Target!=selected)lobbyStatus="";
                 gpoGroup.SetTarget(selected);f.Close();Draw();
             },value==gpoGroup.Target?"#54418A":Line);
             Gap(f.Body,pick,8);
@@ -94,9 +98,12 @@ partial class Orbit {
     }
     void PruneGpo(){
         if(!gpoGroup.Active)return;
-        var leader=Roster(data).FirstOrDefault();
-        if(leader==null){gpoGroup.Clear();return;}
-        gpoGroup.Prune(seen,labels,leader.Key);
+        var roster=Roster(data);
+        if(lobbyNames==null||!lobbyNames.Same(roster)||roster.Count<2){
+            ForgetLobby();gpoGroup.Clear();ClearPreviousMembers();ResetPartyCode();return;
+        }
+        gpoGroup.Prune(seen,labels,roster[0].Key);
+        if(!gpoGroup.Active&&plan==null){ForgetLobby();ResetPartyCode();}
     }
     void MarkGpo(Profile p,string key,bool team){
         if(!CanMarkGpo(p,key))return;
@@ -110,8 +117,8 @@ partial class Orbit {
         Draw();
     }
     bool CanMarkGpo(Profile p,string key){
-        return !closedApp&&plan==null&&partyRoute==PartyRoute.Gpo&&gpoGroup.Bound(p.Key,key)&&
-            key==LinkedKey(p)&&FivePlace==GpoPlace;
+        return !closedApp&&!LobbyBusy&&plan==null&&partyRoute==PartyRoute.Gpo&&FivePlace==GpoPlace&&
+            !pausedByUser&&!playerDialogOpen&&goodSnapshot&&ConfirmedGpo(p,key);
     }
     void GpoMarkButtons(StackPanel body,Profile p,string key){
         if(!CanMarkGpo(p,key))return;

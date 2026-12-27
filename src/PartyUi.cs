@@ -11,12 +11,15 @@ partial class Orbit {
     string PartyCaption(List<Profile> roster,Journey run){
         if(run!=null)return "Шаг "+(run.Index+1)+" из "+run.Steps.Count+"    ·    @"+run.Current.Account.Name;
         if(roster.Count<2)return "Добавьте от двух до пяти своих карточек.";
+        if(partyRoute==PartyRoute.Gpo&&!gpoGroup.Active&&lobbyMode!=LobbyMode.Off)return LobbyTitle(lobbyMode)+"   ·   "+GpoTargetLabel()+"   ·   @"+roster[0].Name;
         if(partyRoute==PartyRoute.Gpo&&gpoGroup.Active)return "Лидер  @"+roster[0].Name+"    ·    "+GpoTargetLabel();
         if(seen.Count>0)return "Игра уже открыта. Новая группа не запустится.";
         if(partyRoute==PartyRoute.Invite&&partyLink=="")return "Добавьте новое приглашение Roblox.";
         return RouteLabel(partyRoute)+"    ·    Лидер  @"+(partyRoute==PartyRoute.Leader?partyLeaderName:roster[0].Name);
     }
     FrameworkElement PartyButtons(List<Profile> roster,Journey run,bool editable,Button pick){
+        if(LobbyBusy)return Btn("Остановить автовход",StopLobby,"#492D3C","#FFC6CD");
+        if(run==null&&gpoGroup.Active)return Btn("Завершить группу",EndGpoGroup,"#393251","#E6DAFF");
         if(run!=null){
             var stop=Btn("Остановить",()=>EndJourney(false),"#492D3C","#FFC6CD");
             var resume=Btn(run.Stopped||run.Opened==null?"Продолжить":"К странице",ContinueJourney,"#4A3E74","#E4DBFF");
@@ -37,7 +40,7 @@ partial class Orbit {
             button.IsEnabled=editable&&(route!=PartyRoute.Leader||roster.Count>1);
             button.Padding=new Thickness(10,6,10,6);button.FontSize=13;
             if(routeRow.Children.Count>0)button.Margin=new Thickness(6,0,0,0);
-            if(gpoGroup.Active&&route!=PartyRoute.Gpo)button.IsEnabled=false;
+            if(gpoGroup.Active||LobbyBusy)button.IsEnabled=false;
             routeRow.Children.Add(button);
         }
         var choose=Btn("Сменить лидера",ChangePartyLeader,Line,"#D8CEFF");
@@ -67,6 +70,11 @@ partial class Orbit {
         Gap(cards,Wrapped(hint,12),9);
     }
     void PartyCodeButtons(StackPanel body){
+        lobbyLine=null;
+        if(LobbyBusy){
+            lobbyLine=Wrapped(lobbyStatus==""?"Проверяем окна GPO…":lobbyStatus,13,"#CDC4FF");
+            Gap(body,lobbyLine,10);return;
+        }
         var add=Btn(HasPartyCode?"Изменить код":"Ввести код",EditPartyCode);
         var copy=Btn("Копировать",CopyPartyCode,"#403762","#E9E0FF");copy.IsEnabled=HasPartyCode;
         var reset=Btn("Забыть",ClearPartyCode);reset.IsEnabled=HasPartyCode;
@@ -75,7 +83,12 @@ partial class Orbit {
         var invites=Btn("Сбор пати",GpoInviteList,"#21403D",Mint);
         invites.IsEnabled=Roster(data).Count>1;
         foreach(var b in new[]{add,copy,reset,invites,dest}){b.Padding=new Thickness(9,6,9,6);b.FontSize=13;}
-        Gap(body,Split(Row(add,copy,reset),Row(dest,invites)),8);
+        var mode=Btn(LobbyTitle(lobbyMode)+"  ▾",LobbySettings,lobbyMode!=LobbyMode.Off?"#594496":"#35314B","#ECE5FF");
+        mode.FontSize=13;mode.Padding=new Thickness(9,6,9,6);
+        mode.ToolTip="Автовход и приглашения через доступные Windows элементы GPO. Экспериментальная функция.";
+        if(gpoGroup.Active)mode.Visibility=Visibility.Collapsed;
+        Gap(body,Split(Row(add,copy,reset),Row(dest,mode,invites)),8);
+        if(lobbyStatus!="")Gap(body,Wrapped(lobbyStatus,12,"#D6C9FF"),7);
     }
     void DrawPartyStatus(Journey run){
         var body=new StackPanel();
@@ -83,8 +96,10 @@ partial class Orbit {
         var stop=Btn("Остановить очередь",()=>EndJourney(false),"#432C3D","#FFC2C9");
         if(tab==FiveTab)stop.Visibility=Visibility.Collapsed;
         body.Children.Add(Split(label,stop));
-        Gap(body,Wrapped(run.Stopped?"Остановлено. Проверьте сайт и игру перед продолжением.":run.Current.Help,13,"#C5BCD8"),8);
-        if(run.Route==PartyRoute.Gpo)Gap(body,Wrapped("Дождитесь загрузки всех меню. Затем выберите общее направление в каждом окне.",12),7);
+        Gap(body,Wrapped(run.Stopped&&queuePhase!="gpo-unsupported"?"Остановлено. Проверьте сайт и игру перед продолжением.":run.Current.Help,13,"#C5BCD8"),8);
+        if(run.Route==PartyRoute.Gpo)Gap(body,Wrapped(lobbyMode==LobbyMode.Off?
+            "Дождитесь загрузки всех меню. Затем выберите общее направление в каждом окне.":
+            "После загрузки всех меню Orbit проверит окна и начнёт автовход. Оставьте Player развёрнутым.",12),7);
         Gap(cards,Framed(body,PanelBg,14,13),10);
     }
     void ChangePartyLeader(){
@@ -97,7 +112,7 @@ partial class Orbit {
                 if(member!=roster[0]){
                     roster.Remove(member);roster.Insert(0,member);
                     var next=data.CopyProfiles();next.FiveKeys=roster.Select(x=>x.Key).ToList();WriteFive(next);
-                    gpoGroup.ClearMarks();partyLeaderName="";if(partyRoute==PartyRoute.Leader)partyRoute=PartyRoute.Game;
+                    ForgetLobby();gpoGroup.ClearMarks();partyLeaderName="";if(partyRoute==PartyRoute.Leader)partyRoute=PartyRoute.Game;
                 }
                 f.Close();Draw();
             },member==roster[0]?"#45346C":Line);
@@ -137,7 +152,7 @@ partial class Orbit {
         }else if(route==PartyRoute.Gpo&&FivePlace!=GpoPlace){
             var next=data.CopyProfiles();next.FivePlace=GpoPlace;WriteFive(next);
         }
-        if(route!=PartyRoute.Gpo){ResetPartyCode();gpoGroup.Clear();}
+        if(route!=PartyRoute.Gpo){ForgetLobby();ResetPartyCode();gpoGroup.Clear();}
         partyLink=relative;partyLeaderName=nick;partyRoute=route;
         partyLinkTime=elapsed.Elapsed.TotalSeconds;
         Draw();

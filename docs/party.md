@@ -1,4 +1,4 @@
-# Orbit 1.13.0-preview.1
+# Orbit 1.13.0-preview.2
 
 Локальная предварительная сборка для Windows x64. Стабильная [1.12.0](https://github.com/Per5903/Orbit/releases/tag/v1.12.0) открывает один Player.
 
@@ -17,7 +17,30 @@
 
 Открытые окна и фоновые процессы Player блокируют начало новой группы. Состав проверяется и перед каждым шагом. Следующий профиль ждёт предыдущего подключения и стабильных показателей CPU и памяти. При неясном результате запуска Orbit не повторяет запрос. При 429 или проверке приостановите запуск и следуйте подсказкам Roblox. «Остановить» сохраняет уже открытые игры.
 
-## Вход и пати в GPO
+## Экспериментальный автовход
+
+**Работа в реальной GPO не подтверждена.** Вариант предназначен для интерфейса, который предоставляет именованные элементы через [Windows UI Automation](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.invokepattern). В [документации внутриигрового интерфейса Roblox](https://create.roblox.com/docs/reference/engine/classes/ScreenGui) нет гарантии, что такая поддержка доступна. Подписи ниже — требования эксперимента. Они не получены из живой GPO.
+
+1. Выберите группу, перейдите в **GPO**, задайте код и нужное море. В **Авто · выкл** можно выбрать **Автовход** для сервера или **Вход + пати** для First Sea и Second Sea. По умолчанию используются ручные действия.
+2. Если название карточки отличается от настоящего @ника, раскройте **Ники в игре**. Изменения действуют на один запуск и не попадают в каталог. Перед началом проверьте список приглашённых. Держите окна развёрнутыми.
+3. При последовательном старте профилей Orbit проверяет доступность меню предыдущего участника до загрузки следующего. При первой же несовместимости очередь остаётся на паузе. После сообщения о неподдерживаемом меню **Продолжить** запускает оставшиеся окна в ручном режиме.
+4. После появления всех окон Orbit сверяет имена и поля. Сначала идёт лидер, затем каждый следующий профиль. Сервер должен однозначно совпадать по идентификатору, включая регистр. Для пати требуется подтверждённая роль лидера. Автоприём допускается только по отдельной подписи отправителя в приглашении и после адресного запроса лидера. Состав проверяется с обеих сторон.
+5. Если на любом этапе не хватает данных, переходы прекращаются. После остановки проверьте состояние игры вручную. Отправленные команды не отменяются и не повторяются. **Завершить группу** очищает локальные данные сопровождения и оставляет игры открытыми.
+
+### Что проверяется
+
+| Этап | Необходимые признаки |
+| --- | --- |
+| Главное меню | Группа Main Menu или Grand Piece Online, отдельный текст с текущим @ником, кнопка Private Servers |
+| Код | Поле Server Code с поддержкой ValuePattern, отдельная кнопка Join Server или Join Private Server с InvokePattern |
+| Мир | Именованная кнопка направления либо уже открытый правильный мир. В Server Info требуются имя игрока, мир и идентификатор. При выборе отдельного сервера нужна кнопка Join с точным ID лидера. |
+| Пати | Party, явная роль лидера в Party Members и адресная кнопка Invite. В отдельном приглашении должны быть подпись From с @ником лидера и кнопка Accept. |
+
+Один графический холст, поле только с подтверждением Enter, отсутствие никнейма, неоднозначные кнопки, чужой сервер или чужое приглашение не подходят. Программа не посылает системные нажатия клавиш и не нажимает по координатам. Если игра или провайдер меняют фокус при обработке действия, Orbit не пытается вернуть его принудительно. Код нужен в открытом виде на время вызова ValuePattern. Сайт и игра могут обрабатывать его на своей стороне. Orbit не записывает код и идентификатор сервера в отчёт.
+
+**Проверки.** Автономные тесты на пяти участниках моделируют положительные и отрицательные ответы. Отдельная форма WPF проверяет через Windows поиск подписей, панелей и кнопок. Для сохранения фокуса тесты записывают выбранную цель в памяти, не отправляя нажатия и код в Player. Фактическое выполнение действий в игре и расположение её элементов не проверены.
+
+## Ручной вход и пати в GPO
 
 1. Выберите одного лидера и общее направление. [Описание игрового пропуска](https://www.rolimons.com/gamepass/12769541) перечисляет First Sea, Second Sea, Trade Hub и Universe Hub. [Выбор моря](https://gpovalues.com/updates/patch/balance-update-2026-10-16) может сохраняться. Проверьте море в главном меню у всех. Точный порядок экранов в текущей игре не проверялся.
 2. Дождитесь окончания очереди. В каждом окне откройте [Private Servers](https://progameguides.com/roblox/roblox-gpo-private-server-codes-amp-commands/), вставьте приглашение в Server Code и нажмите Enter. Если игра предлагает выбрать сервер, укажите такой же, как у лидера. В Orbit выбор служит общей подсказкой.
@@ -38,6 +61,10 @@ This local preview adds a separate queue for two through five selected profiles.
 
 Use **Ферма → Мультизапуск**. Check signed-in identities before starting. The queue requires zero running Player processes. It waits for the previous connection and resource headroom. It stops on an uncertain launch. Stopping the queue leaves existing windows open. A leader profile or a private server invitation may require Join on Roblox.
 
-The GPO destination is a shared reminder. Server entry, invitations and acceptance happen manually in the game. Confirm who arrived and joined on the cards. The assistant sorts the outstanding invitations. The server code stays in memory until cleared or Orbit exits. Other programs can read copied values. WebView2 may retain invitation URLs in browser history.
+GPO is manual by default. The opt-in **Вход + пати** preview attempts to use standard Windows UI Automation controls. Its selectors are experimental assumptions, not recorded GPO controls. No live support has been verified. In **Ники в игре**, correct the per-run player names if needed. Keep the windows visible. The queue checks the previous menu before loading another Player. Missing controls or a mismatch stop the sequence. Continuing after the unsupported-menu warning switches to manual entry.
+
+The experiment needs a named account, a writable Server Code field, a separate join button, world selection, server IDs, explicit party roles and an invitation labelled with the leader’s username. It does not send global input. A provider might activate a window. An action already sent cannot be recalled. Isolated checks use mock responses for five players and inspect an offscreen WPF fixture with simulated writes. They do not prove compatibility with the actual game.
+
+In manual mode the GPO destination is a shared reminder. Server entry, invitations and acceptance happen in the game. Confirm who arrived and joined on the cards. The assistant sorts the outstanding invitations. The server code stays in memory until cleared or Orbit exits. Other programs can read copied values. WebView2 may retain invitation URLs in browser history.
 
 Optional background savings protect the leader and foreground window. Minimize GPO windows yourself. After a world transfer, confirm the new arrivals and use **Экономия в игре** if needed. The isolated suite checks synthetic five-window counters and queue decisions. It does not measure live GPO CPU, RAM or FPS.

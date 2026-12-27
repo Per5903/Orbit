@@ -95,14 +95,14 @@ partial class Orbit : Ui {
             if(testingMode)return;
             if(deletingShared){e.Cancel=true;notice.Text="Завершается операция с профилем.";return;}
             if(closingPrompt){e.Cancel=true;return;}
-            closingPrompt=true;
+            closingPrompt=true;StopLobby();
             if(plan!=null&&plan.Fast){
                 plan.Stopped=true;
                 if(plan.Opened!=null)plan.Opened.CancelAuto();
                 WakeQueue();
             }
             try{
-            if((sampling!=null||queueRunning||busy||plan!=null||sessions.Count>0)&&!Confirm("Закрыть Orbit и страницы сайта? Замер и очереди остановятся. Окна Player останутся открыты.")){e.Cancel=true;return;}
+            if((LobbyBusy||sampling!=null||queueRunning||busy||plan!=null||sessions.Count>0)&&!Confirm("Закрыть Orbit и страницы сайта? Замер и очереди остановятся. Окна Player останутся открыты.")){e.Cancel=true;return;}
             try{if(usageChanged){Save();usageChanged=false;}Storage.FlushUsage();}catch{try{Save();}catch{if(!Confirm("Не удалось сохранить статистику профилей. Выйти?")){e.Cancel=true;return;}}}
             if(comparison!=null)StopComparison("Сравнение остановлено перед выходом.");
             if(!RestorePlayerSizes()&&!Confirm("Не удалось вернуть размер Player. Выйти? Чтобы повторить, выберите «Нет», верните Player в обычное окно и закройте Orbit снова.")){e.Cancel=true;return;}
@@ -142,10 +142,12 @@ partial class Orbit : Ui {
             Log(msg);notice.Text=msg;
         }
         foreach(var key in current.Keys.Except(seen.Keys))Log("Обнаружено окно   /   PID "+current[key]);
-        seen=current;PruneGpo();
+        seen=current;
+        if(batch.Complete)PruneGpo();
+        if(LobbyBusy&&(!batch.Complete||playerDialogOpen||batch.WithoutWindow.Length!=0))StopLobby();
         meter.SharedCpu=data.SharedCpu;
         bool reliable=batch.Complete&&seen.Keys.All(LaunchFlight.Strong)&&!playerDialogOpen;
-        UpdateFlight(batch);UpdateConnections();RefreshManagedPlayers();CheckPartySavings(wins,reliable);
+        UpdateFlight(batch);UpdateConnections();CheckLobbyState();RefreshManagedPlayers();CheckPartySavings(wins,reliable);
         if(reliable)AutoFocusPlayer(wins);
         var choices=Decisions(wins,reliable);
         TrialPolicy(batch,ref choices);
@@ -277,6 +279,7 @@ partial class Orbit : Ui {
     }
     void Assign(Process p){
         string key=WindowKey(p);
+        if(LobbyBusy||gpoGroup.Active){notice.Text="Завершите группу GPO перед изменением подписей.";return;}
         var f=new Form(this,"Подпись окна "+p.Id,"Выберите ник вручную для быстрого переключения. Привязка не меняет вход в Roblox и действует до закрытия окна.");
         var filter=f.Input("Поиск по нику","",20);
         var choices=new StackPanel();f.Body.Children.Add(choices);
@@ -317,7 +320,7 @@ partial class Orbit : Ui {
         Button remove=current==null?null:Btn("Удалить",delegate{
             if(sessions.ContainsKey(p.Key)){f.Warn("Сначала закройте окно сайта этого аккаунта.");return;}
             if(!f.Confirm("Удалить карточку @"+p.Name+" и её локальные данные сайта? Аккаунт Roblox сохранится."))return;
-            if(IsInPlan(p.Key)){f.Warn("Сначала завершите запуск на странице «Вместе».");return;}
+            if(IsInPlan(p.Key)||LobbyCard(p.Key)){f.Warn("Сначала завершите группу или запуск.");return;}
             if(webLife.Occupied(p.Key)){f.Warn("Дождитесь завершения процессов этого сайта.");return;}
             if(p.SharedSite){DeleteSharedProfile(f,p);return;}
             CatalogTransactions.DeleteProfile(data,p);
@@ -329,7 +332,7 @@ partial class Orbit : Ui {
             if(!Storage.Valid(nick)||data.Profiles.Any(x=>x!=current&&x.Name.Equals(nick,StringComparison.OrdinalIgnoreCase))){f.Warn("Укажите уникальный ник до 20 символов. Допустимы латинские буквы, цифры и _.");return false;}
             if(place.Text.Trim()!=""&&id==""){f.Warn("Проверьте ссылку или Place ID.");return false;}
             if(current!=null&&p.Name!=nick&&!f.Confirm("Изменить подпись? Сеанс сайта останется прежним."))return false;
-            if(IsInPlan(p.Key)&&p.Name!=nick){f.Warn("Завершите запуск на странице «Вместе» перед сменой ника.");return false;}
+            if((IsInPlan(p.Key)||LobbyCard(p.Key))&&p.Name!=nick){f.Warn("Завершите запуск на странице «Вместе» перед сменой ника.");return false;}
             CatalogTransactions.SaveProfile(data,p,nick,category.Text.Trim(),id,note.Text.Trim());return true;
         },current==null?"Добавить":"Сохранить",remove)){
             if(current==null){
@@ -431,6 +434,7 @@ partial class Orbit : Ui {
     }
     bool Open(Profile p,string page,bool approved=false,bool planned=false){
         if(DemoBlocked())return false;
+        if(LobbyBusy){notice.Text="Идёт автовход GPO.";return false;}
         if(!planned&&plan!=null&&(page!="home"||plan.GroupRun)){Warn("Закончите текущий запуск в разделе «Вместе».");return false;}
         if(sampling!=null||comparison!=null){Warn("Завершите замер перед открытием страницы.");return false;}
         if(pausedByUser&&(!sessions.ContainsKey(p.Key)||page!="home")){Warn("Открытие приостановлено. Продолжите проверку в уже открытом окне.");return false;}

@@ -226,6 +226,17 @@ partial class Orbit {
             while(!closedApp&&!closingPrompt&&IsVisible&&plan==run&&index==run.Index&&run.Opened==null&&!pausedByUser&&!run.Stopped){
                 var prior=PreviousIssue(run);
                 if(prior!=""){StopDirect(run,"previous",prior,false);return;}
+                if(NeedsLobbyCheck(run)){
+                    bool compatible=await CheckPriorMenu(run,index);
+                    if(closedApp||closingPrompt||plan!=run||index!=run.Index||run.Opened!=null||pausedByUser||run.Stopped)return;
+                    if(!compatible){
+                        lobbyMode=LobbyMode.Off;preparedNames=null;
+                        run.Current.Help="Windows не подтвердила меню GPO или ник. «Продолжить» запустит остальные окна без автовхода.";
+                        StopDirect(run,"gpo-unsupported",run.Current.Help,false);return;
+                    }
+                    run.LobbyChecks=index;
+                    continue;
+                }
                 string why=HoldLaunch(sessions.Count,true,true);
                 if(run.Fast&&why==""&&stableLaunchSamples<3)why="Ждём 3 стабильных замера CPU перед следующим Player";
                 if(why==""&&!JourneyHold){

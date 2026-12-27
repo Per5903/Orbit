@@ -18,6 +18,7 @@ partial class Orbit {
         public Browser Opened;
         public string[] Before;
         public bool StepOpened,Five,Requested,Fast,Stopped,AutoHidden,Solo;
+        public int LobbyChecks;
         public PartySession Session;
         public PartyRoute Route;
         public bool GroupRun {get{return Five&&!Solo&&Steps!=null&&Steps.Count>=2;}}
@@ -140,7 +141,7 @@ partial class Orbit {
         ContinueJourney();
         if(plan!=null&&plan.Opened==null)Draw();
     }
-    bool PlayingBusy(){return sampling!=null||comparison!=null||busy||queueRunning||pausedByUser||plan!=null||LaunchBusy;}
+    bool PlayingBusy(){return LobbyBusy||sampling!=null||comparison!=null||busy||queueRunning||pausedByUser||plan!=null||LaunchBusy;}
     bool ResumeStep(Journey run){
         if(!run.Fast||!run.Stopped)return true;
         if(closingPrompt||closedApp||pausedByUser||plan!=run||LaunchBusy||playerDialogOpen)return false;
@@ -175,6 +176,7 @@ partial class Orbit {
         if(run.Opened!=null&&run.Opened.IsVisible){
             run.Opened.WindowState=WindowState.Normal;run.Opened.Activate();return;
         }
+        if(NeedsLobbyCheck(run)){ContinueWhenReady(run);return;}
         var s=run.Current;
         if(!data.Profiles.Contains(s.Account)){EndJourney(false);Warn("Профиль недоступен. Выберите аккаунты заново.");return;}
         UpdatePlayers();
@@ -250,7 +252,7 @@ partial class Orbit {
     void EndJourney(bool complete){
         var run=plan;
         plan=null;WakeQueue();
-        if(run!=null&&run.GroupRun&&!complete){ClearPreviousMembers();gpoGroup.Start();}
+        if(run!=null&&run.GroupRun&&!complete){ClearPreviousMembers();gpoGroup.Start();ForgetLobby();}
         ReleaseParty(run);
         if(run!=null&&run.Fast)queuePhase=complete?"complete":"cancel";
         if(run!=null&&run.Opened!=null){
@@ -271,5 +273,6 @@ partial class Orbit {
             notice.Text="Просмотр страниц завершён. Статус заявок можно проверить на сайте Roblox.";
         }else notice.Text="Последовательный запуск остановлен. Открытые окна сохранены.";
         Draw();
+        if(complete&&run!=null&&run.GroupRun&&run.Route==PartyRoute.Gpo&&lobbyMode!=LobbyMode.Off)BeginLobby();
     }
 }
