@@ -4,6 +4,11 @@
 
 [Скачать Orbit 1.12.0 для Windows](https://github.com/Per5903/Orbit/releases/download/v1.12.0/Orbit-1.12.0-Windows-x64.zip) · [Все релизы и контрольные суммы](https://github.com/Per5903/Orbit/releases) · [Сообщить об ошибке](https://github.com/Per5903/Orbit/issues)
 
+> [!WARNING]
+> [Правила Roblox](https://en.help.roblox.com/hc/en-us/articles/56300668614548-Third-Party-Programs-and-Your-Roblox-Account) запрещают сторонним программам запускать несколько игровых клиентов на одном устройстве и играть за пользователя. Roblox может заблокировать запуск программы или ограничить доступ к аккаунтам. В стабильной версии Orbit 1.12.0 запускается один клиент. Экспериментальная работа над группами из пяти профилей в этот релиз не входит.
+>
+> [Roblox rules](https://en.help.roblox.com/hc/en-us/articles/56300668614548-Third-Party-Programs-and-Your-Roblox-Account) prohibit third-party tools from running multiple clients on one device or playing on your behalf. This can lead to blocked launches or account restrictions. The stable 1.12.0 release starts one client. Experimental group features are separate.
+
 Соберите свои профили и игры в одном окне. Orbit помогает переходить к игре через официальный Roblox Player, отслеживать личные задачи и измерять нагрузку во время игры. Приложение работает локально. Отдельная регистрация в Orbit не нужна.
 
 ![Карточки вымышленных профилей в Orbit](docs/accounts.png)
