@@ -1,4 +1,4 @@
-﻿ORBIT 1.13.0-preview.2     Windows x64       Интерфейс на русском языке
+﻿ORBIT 1.13.0-preview.3     Windows x64       Интерфейс на русском языке
 
 Быстрый старт
 1. Распакуйте весь архив в отдельную папку, например в «Документы».
@@ -19,6 +19,11 @@
 • Windows 10 или 11 x64 и .NET Framework 4.8 либо новее.
 • Для входа нужен Microsoft Edge WebView2 Runtime, для игры — официальный
   настольный Roblox Player. Устанавливайте их с сайтов Microsoft и Roblox.
+• Перед открытием Player Orbit проверяет подписи Roblox Corporation у
+  RobloxPlayerBeta.exe и RobloxPlayerBeta.dll. Если обычная установка
+  не прошла проверку, нужна ровно одна другая проверенная копия.
+  Системный обработчик ссылок остаётся без изменений. Если игра недоступна
+  на сайте, код сервера не поможет. Проверьте доступ на сайте Roblox.
 • Orbit-Quick.exe запрашивает запуск Player с его текущим входом до открытия
   менеджера, если нет открытого клиента и хватает ресурсов. Карточку
   профиля эта команда не выбирает. Для обычной работы используйте Orbit.exe.
@@ -42,7 +47,7 @@
   рендеринга интерфейса доступна команда .\Orbit.exe --gpu-ui
 • «Игры» → «Вместе» открывает профили друзей и заявки на сайте Roblox.
 
-Группа до пяти человек в версии 1.13.0-preview.2
+Группа до пяти человек в версии 1.13.0-preview.3
 • По правилам Roblox сторонний мультизапуск на одном устройстве запрещён.
   Возможны ограничения аккаунта. Эта сборка экспериментальная.
 • «Ферма» → «Мультизапуск». Выберите от 2 до 5 своих профилей. Проверьте
@@ -55,6 +60,10 @@
   В «Приватке» укажите одно приглашение Roblox для всей группы. Проверьте
   игру на сайте. Приложение не сохраняет ссылку в каталоге, но сайт может
   сохранять историю переходов. Для повторной группы введите ссылку заново.
+• Для проверки одного клиента откройте Grand Piece Online из карточки.
+  В главном меню оставьте Player развёрнутым. Выберите «Мультизапуск» →
+  GPO → «Проверить меню GPO». Код не нужен. Orbit проверит, видны ли
+  Windows меню, имя и кнопка Private Servers. Игра не получит нажатий.
 • В GPO по умолчанию действует ручной режим. Для проверки автоматического
   входа задайте код, выберите First Sea или Second Sea и откройте
   «Авто · выкл» → «Вход + пати». Если имена на карточках отличаются,
@@ -107,10 +116,15 @@ Ctrl+4       История                  Ctrl+Z    Отменить посл
 English quick start
 Extract all files together. Run Orbit.exe on Windows x64. The user interface
 is in Russian. For a local preview run .\Orbit.exe --demo from PowerShell.
+Orbit verifies the installed Player EXE and DLL. It can select a single
+verified alternative without changing the registered protocol handler.
 Sign in only through Roblox. The experimental group queue needs a clean start
 with no running Player. Roblox prohibits third-party multi-instance tools
 and may restrict accounts. There is no live performance validation for GPO.
 Use Ферма → Мультизапуск to prepare 2–5 profiles. The first is the leader.
+To check a single client, start Grand Piece Online from its profile card.
+Keep the main menu visible. In Мультизапуск → GPO choose Проверить меню GPO.
+This read-only probe checks Windows controls without entering a code.
 GPO is manual by default. The opt-in Вход + пати experiment depends on
 accessible Windows controls for verified names, room IDs and invitations.
 Real GPO support is unconfirmed. The queue stops if a required control is

@@ -46,7 +46,10 @@ partial class Orbit {
         var choose=Btn("Сменить лидера",ChangePartyLeader,Line,"#D8CEFF");
         choose.FontSize=13;choose.IsEnabled=editable&&roster.Count>1&&partyMembers.Count==0&&!gpoGroup.Active;
         var controls=Split(routeRow,choose);Gap(top,controls,10);
-        if(partyRoute==PartyRoute.Gpo)PartyCodeButtons(top);
+        if(partyRoute==PartyRoute.Gpo){
+            PartyCodeButtons(top);
+            if(!gpoGroup.Active&&seen.Count==1)SingleMenuPanel(top);
+        }
     }
     FrameworkElement PartyEcoOption(bool editable){
         if(partyMembers.Count>0)return Btn("Снять экономию",StopPartySavings,"#393251","#E6DAFF");
@@ -96,8 +99,9 @@ partial class Orbit {
         var stop=Btn("Остановить очередь",()=>EndJourney(false),"#432C3D","#FFC2C9");
         if(tab==FiveTab)stop.Visibility=Visibility.Collapsed;
         body.Children.Add(Split(label,stop));
-        Gap(body,Wrapped(run.Stopped&&queuePhase!="gpo-unsupported"?"Остановлено. Проверьте сайт и игру перед продолжением.":run.Current.Help,13,"#C5BCD8"),8);
-        if(run.Route==PartyRoute.Gpo)Gap(body,Wrapped(lobbyMode==LobbyMode.Off?
+        bool unavailable=run.Stopped&&queuePhase==Browser.GameUnavailable;
+        Gap(body,Wrapped(unavailable?UnavailableNotice(run.Place):run.Stopped&&queuePhase!="gpo-unsupported"?"Остановлено. Проверьте сайт и игру перед продолжением.":run.Current.Help,13,"#C5BCD8"),8);
+        if(!unavailable&&run.Route==PartyRoute.Gpo)Gap(body,Wrapped(lobbyMode==LobbyMode.Off?
             "Дождитесь загрузки всех меню. Затем выберите общее направление в каждом окне.":
             "После загрузки всех меню Orbit проверит окна и начнёт автовход. Оставьте Player развёрнутым.",12),7);
         Gap(cards,Framed(body,PanelBg,14,13),10);

@@ -210,6 +210,14 @@ partial class Orbit {
         b.Closed+=delegate{
             if(plan!=run||run.Opened!=b)return;
             run.Opened=null;
+            if(run.Fast&&!run.Requested&&b.DirectResult==Browser.GameUnavailable){
+                if(run.Solo){
+                    EndJourney(false);
+                    if(tab=="Вместе")Navigate("Все аккаунты");
+                    notice.Text=UnavailableNotice(run.Place);
+                }else StopDirect(run,Browser.GameUnavailable,UnavailableNotice(run.Place),false);
+                return;
+            }
             if(run.Fast)StopDirect(run,"closed","Страница закрыта. Очередь остановлена.",false);
             else notice.Text="Страница закрыта. В разделе «Вместе» можно вернуться к шагу или завершить его.";
             if(tab=="Вместе"||tab==FiveTab)Draw();
@@ -267,8 +275,13 @@ partial class Orbit {
                 "Подключено к игре   "+run.Steps.Count+". Сверьте сервер в игре.";
             if(run.AutoHidden&&WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         }else if(run!=null&&run.Solo&&complete){
+            SiteGame site;
+            string key=LinkedKey(run.Current.Account);
+            if(run.Place==GpoPlace&&key!=null&&key==flight.Detected&&key==flight.NativeKey&&
+                gameLinks.TryGetValue(key,out site)&&site.NativeIdentity==key&&site.Owner==run.Current.Account.Key&&site.Place==run.Place)
+                site.SoloAccepted=true;
             if(tab=="Вместе")Navigate("Все аккаунты");
-            notice.Text=ServerConfirmed(LinkedKey(run.Current.Account))?"Player подключён к игре. Страница запуска закрыта.":"Player открыт. Проверьте загрузку игры.";
+            notice.Text=ServerConfirmed(key)?(run.Place==GpoPlace?"Проверка меню доступна в разделе «Мультизапуск» → GPO.":"Player подключён к игре. Страница запуска закрыта."):"Player открыт. Проверьте загрузку игры.";
         }else if(complete){
             notice.Text="Просмотр страниц завершён. Статус заявок можно проверить на сайте Roblox.";
         }else notice.Text="Последовательный запуск остановлен. Открытые окна сохранены.";

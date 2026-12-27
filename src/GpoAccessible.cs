@@ -9,6 +9,7 @@ using System.Windows.Automation;
 // owns the process-start identity and session cancellation, checked by valid.
 internal static class GpoAccessible {
     internal enum Result { Missing, Ready, Done, Ambiguous, Unsafe, Failed }
+    internal enum MenuCheck { Window, NoControls, NoPanel, NoPlayer, NoButton, Ambiguous, Ready }
 
     [DllImport("kernel32.dll")] static extern uint GetCurrentProcessId();
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
@@ -36,6 +37,20 @@ internal static class GpoAccessible {
         return Probe(true,hwnd,pid,valid,ServerScopes,required,NoNames,null,false,true,out server);
     }
 
+    internal static MenuCheck InspectMenu(IntPtr hwnd,int pid,Func<bool> valid,string nick){
+        return InspectMenu(false,hwnd,pid,valid,nick);
+    }
+    internal static MenuCheck InspectMenuFixture(IntPtr hwnd,int pid,Func<bool> valid,string nick){
+        return InspectMenu(true,hwnd,pid,valid,nick);
+    }
+    static MenuCheck InspectMenu(bool fixture,IntPtr hwnd,int pid,Func<bool> valid,string nick){
+        try{
+            if(String.IsNullOrWhiteSpace(nick)||nick.Length>20)return MenuCheck.NoPlayer;
+            var scan=OpenWindow(fixture,hwnd,pid,valid);
+            return scan==null?MenuCheck.Window:scan.Menu(GpoMenu.Player(nick));
+        }catch{return MenuCheck.Window;}
+    }
+
     static string[] Names(string[] source){
         if(source==null||source.Length>16)throw new OperationCanceledException();
         var result=new string[source.Length];
@@ -46,21 +61,26 @@ internal static class GpoAccessible {
         }
         return result;
     }
+    static Scan OpenWindow(bool fixture,IntPtr hwnd,int pid,Func<bool> valid){
+        // Reject production probes in isolation before touching a handle or caller callback.
+        if(Orbit.Isolated!=fixture||Orbit.Headless!=fixture||pid<=0||hwnd==IntPtr.Zero||valid==null||
+            Thread.CurrentThread.GetApartmentState()!=ApartmentState.MTA)return null;
+        if((pid==GetCurrentProcessId())!=fixture)return null;
+        var scan=new Scan(hwnd,pid,valid);
+        scan.Guard();
+        if(!fixture)using(var player=Process.GetProcessById(pid)){
+            if(player.SessionId!=Players.Session||player.ProcessName!="RobloxPlayerBeta"||
+                player.MainWindowHandle!=hwnd||player.HasExited)return null;
+        }
+        scan.Open();
+        return scan;
+    }
     static Result Probe(bool fixture,IntPtr hwnd,int pid,Func<bool> valid,string[] scope,string[] required,
                         string[] targets,Func<string> value,bool execute,bool readServer,out string server,Action<string,string> fixtureSink=null){
         server="";
-        // Reject production probes in isolation before touching a handle or caller callback.
-        if(Orbit.Isolated!=fixture||Orbit.Headless!=fixture||pid<=0||hwnd==IntPtr.Zero||valid==null||
-            Thread.CurrentThread.GetApartmentState()!=ApartmentState.MTA)return Result.Unsafe;
         try{
-            if((pid==GetCurrentProcessId())!=fixture)return Result.Unsafe;
-            var scan=new Scan(hwnd,pid,valid);
-            scan.Guard();
-            if(!fixture)using(var player=Process.GetProcessById(pid)){
-                if(player.SessionId!=Players.Session||player.ProcessName!="RobloxPlayerBeta"||
-                    player.MainWindowHandle!=hwnd||player.HasExited)return Result.Unsafe;
-            }
-            scan.Open();
+            var scan=OpenWindow(fixture,hwnd,pid,valid);
+            if(scan==null)return Result.Unsafe;
             scope=Names(scope);required=Names(required);targets=Names(targets);
             AutomationElement container;
             Result result=scan.Scope(scope,readServer,out container);
@@ -198,6 +218,43 @@ internal static class GpoAccessible {
         static bool Label(AutomationElement item,string name){
             var exact=new PropertyCondition(AutomationElement.NameProperty,name,PropertyConditionFlags.IgnoreCase);
             return item.FindFirst(TreeScope.Element,exact)!=null;
+        }
+        // A separate read-only path. Match whitelisted names in the provider,
+        // never fetch free text, retain a UI tree or obtain an input value.
+        static bool MenuName(AutomationElement item,string[] names){
+            foreach(var name in names)if(Label(item,name))return true;
+            return false;
+        }
+        public MenuCheck Menu(string player){
+            AutomationElement panel=null,identity=null,button=null;
+            bool hasChildren=false;
+            foreach(var item in Children(root,0,false)){
+                hasChildren=true;
+                if(!Container(item.Cached.ControlType,false)||!MenuName(item,GpoMenu.Panels))continue;
+                if(panel!=null)return MenuCheck.Ambiguous;
+                panel=item;
+            }
+            CheckRoot();
+            if(!hasChildren)return MenuCheck.NoControls;
+            if(panel==null||!Available(panel))return MenuCheck.NoPanel;
+            foreach(var item in Children(panel,0,false)){
+                var kind=item.Cached.ControlType;
+                if(kind==ControlType.Text&&Label(item,player)){
+                    if(identity!=null)return MenuCheck.Ambiguous;
+                    identity=item;
+                }
+                if(kind==ControlType.Button&&MenuName(item,GpoMenu.Buttons)&&Pattern(item,false)!=null){
+                    if(button!=null)return MenuCheck.Ambiguous;
+                    button=item;
+                }
+            }
+            CheckRoot();
+            if(!Available(panel)||!MenuName(panel,GpoMenu.Panels))return MenuCheck.NoPanel;
+            if(identity==null||!Available(identity)||!Label(identity,player))return MenuCheck.NoPlayer;
+            if(button==null||!Available(button)||!MenuName(button,GpoMenu.Buttons)||Pattern(button,false)==null)
+                return MenuCheck.NoButton;
+            Guard();
+            return MenuCheck.Ready;
         }
         static object Pattern(AutomationElement item,bool entry){
             object pattern;

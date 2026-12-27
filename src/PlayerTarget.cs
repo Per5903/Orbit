@@ -46,8 +46,8 @@ sealed class PlayerTarget : IDisposable {
         }
     }
     readonly string file;
-    FileStream lease;
-    PlayerTarget(string path,FileStream held){file=path;lease=held;}
+    FileStream lease,library;
+    PlayerTarget(string path,FileStream held,FileStream module){file=path;lease=held;library=module;}
     internal static bool InstalledPath(string path){
         if(String.IsNullOrEmpty(path)||!Path.IsPathRooted(path))return false;
         string normalized=Path.GetFullPath(path);
@@ -61,19 +61,52 @@ sealed class PlayerTarget : IDisposable {
         }
         return false;
     }
-    internal static PlayerTarget Find(){
-        FileStream held=null;
+    // Prefer the registered client only when both binaries verify. Never
+    // invoke the shell handler. A failed launch must not retry other clients.
+    internal static T ChooseVerified<T>(string[] paths,string preferred,Func<string,T> verify) where T:class,IDisposable {
+        T choice=null;
         try{
-            string path=Players.PathToPlayer();
+            if(preferred!=null&&paths.Contains(preferred,StringComparer.OrdinalIgnoreCase)){
+                var installed=verify(preferred);
+                if(installed!=null)return installed;
+            }
+            foreach(string path in paths.Distinct(StringComparer.OrdinalIgnoreCase)){
+                if(String.Equals(path,preferred,StringComparison.OrdinalIgnoreCase))continue;
+                T found=verify(path);
+                if(found==null)continue;
+                if(choice!=null){found.Dispose();return null;}
+                choice=found;
+            }
+            var accepted=choice;choice=null;return accepted;
+        }finally{if(choice!=null)choice.Dispose();}
+    }
+    internal static PlayerTarget Find(){
+        try{
+            string preferred;
+            var paths=Players.PlayerPaths(out preferred);
+            if(paths.Length==0)return null;
+            return ChooseVerified(paths,preferred,VerifyPair);
+        }catch{return null;}
+    }
+    internal static bool PlayerName(string original){
+        return String.Equals(original,"RobloxApp.exe",StringComparison.OrdinalIgnoreCase)||
+            String.Equals(original,"RobloxPlayerBeta.exe",StringComparison.OrdinalIgnoreCase);
+    }
+    static PlayerTarget VerifyPair(string path){
+        FileStream held=null,module=null;
+        try{
             if(!InstalledPath(path))return null;
             for(var parent=new DirectoryInfo(Path.GetDirectoryName(path));parent!=null;parent=parent.Parent)
                 if((parent.Attributes&FileAttributes.ReparsePoint)!=0)return null;
-            if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return null;
+            string dll=Path.ChangeExtension(path,".dll");
+            if(((File.GetAttributes(path)|File.GetAttributes(dll))&FileAttributes.ReparsePoint)!=0)return null;
             held=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
-            if(!ValidPublisher(path,held))return null;
-            var target=new PlayerTarget(path,held);held=null;return target;
+            if(!ValidPublisher(path,held)||!PlayerName(FileVersionInfo.GetVersionInfo(path).OriginalFilename))return null;
+            module=new FileStream(dll,FileMode.Open,FileAccess.Read,FileShare.Read);
+            if(!ValidPublisher(dll,module))return null;
+            var target=new PlayerTarget(path,held,module);held=module=null;return target;
         }catch{return null;}
-        finally{if(held!=null)held.Dispose();}
+        finally{if(held!=null)held.Dispose();if(module!=null)module.Dispose();}
     }
     internal static bool OfficialOrigin(string origin){
         return String.Equals(origin,"https://www.roblox.com",StringComparison.OrdinalIgnoreCase)||
@@ -113,5 +146,5 @@ sealed class PlayerTarget : IDisposable {
             return Process.Start(new ProcessStartInfo(file,"\""+protocol+"\""){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(file)});
         }catch{throw new InvalidOperationException("Не удалось запустить установленный Roblox Player.");}
     }
-    public void Dispose(){if(lease!=null){lease.Dispose();lease=null;}}
+    public void Dispose(){if(lease!=null){lease.Dispose();lease=null;}if(library!=null){library.Dispose();library=null;}}
 }

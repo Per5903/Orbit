@@ -231,7 +231,7 @@ partial class Orbit {
                     if(closedApp||closingPrompt||plan!=run||index!=run.Index||run.Opened!=null||pausedByUser||run.Stopped)return;
                     if(!compatible){
                         lobbyMode=LobbyMode.Off;preparedNames=null;
-                        run.Current.Help="Windows не подтвердила меню GPO или ник. «Продолжить» запустит остальные окна без автовхода.";
+                        run.Current.Help+=" Очередь остановлена. «Продолжить» откроет остальные окна без автовхода.";
                         StopDirect(run,"gpo-unsupported",run.Current.Help,false);return;
                     }
                     run.LobbyChecks=index;

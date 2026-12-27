@@ -59,7 +59,24 @@ partial class Orbit {
         y.Close();
         Check(webLife.Draining==1,"Last shared page reserves closing slot");
         await WaitLab(()=>webLife.Draining==0,"Real browser exit releases final slot");
-        var restored=await LabPage(b,home,"seen");restored.Close();
+        var restored=await LabPage(b,home,"seen");
+        restored.SetTestGame(GpoPlace);
+        var local=restored.View.CoreWebView2;
+        await local.ExecuteScriptAsync(@"document.body.innerHTML='<h1>Content not accessible</h1><div id=game-details-unavailable-container hidden>This experience is currently not available.</div>'");
+        Check(await restored.PlayControl(false)=="missing"&&restored.DirectResult==null,
+            "Unrelated heading and hidden game status do not constitute a refusal");
+        await local.ExecuteScriptAsync(@"document.querySelector('div').hidden=false;
+            document.body.insertAdjacentHTML('beforeend','<div id=game-details-play-button-container><button data-testid=play-button><i class=icon-play></i></button></div>');
+            window.presses=0;document.querySelector('button').onclick=()=>window.presses++");
+        Check(await restored.PlayControl(true)==Browser.GameUnavailable&&restored.DirectResult==Browser.GameUnavailable&&
+            restored.Status.Text==UnavailableNotice(GpoPlace)&&!restored.WebsiteLaunch&&restored.LaunchNumber==0,
+            "Visible access denial wins even if a stale Play button remains");
+        restored.CancelAuto();
+        await local.ExecuteScriptAsync("document.getElementById('game-details-unavailable-container').remove()");
+        Check(await restored.PlayControl(true)=="wait"&&await local.ExecuteScriptAsync("window.presses")=="0"&&
+            restored.Status.Text==UnavailableNotice(GpoPlace),
+            "Cancelling preserves the access message and never retries after the denial disappears");
+        restored.Close();
         await WaitLab(()=>webLife.Draining==0,"Named site is persistent across runtime restarts");
         var legacy=await LabPage(old,home,"empty",true);
         Check(legacy.Quiet&&legacy.IsVisible&&legacy.GamePage&&!legacy.View.CoreWebView2.IsSuspended,"Minimized direct profile can load game without suspending navigation");

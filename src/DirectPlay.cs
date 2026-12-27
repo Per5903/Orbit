@@ -72,6 +72,15 @@ partial class Orbit {
     bool StillCurrent(Journey run,Browser b,int index,int epoch){
         return !closedApp&&!closingPrompt&&plan==run&&run.Index==index&&run.Opened==b&&b.IsVisible&&!pausedByUser&&epoch==pauseEpoch&&!run.Stopped;
     }
+    internal static string UnavailableNotice(string place){
+        return "Roblox сообщает, что игра недоступна для этого входа."+
+            (place==GpoPlace?" Код приватки ещё не нужен.":"");
+    }
+    bool StopUnavailable(Journey run,string result,string prefix){
+        if(result!=Browser.GameUnavailable||run.Requested)return false;
+        StopDirect(run,Browser.GameUnavailable,prefix+UnavailableNotice(run.Place),true);
+        return true;
+    }
     async void FollowDirect(Journey run,Browser b){
         if(testingMode||!run.Fast)return;
         int index=run.Index,epoch=pauseEpoch;
@@ -87,6 +96,7 @@ partial class Orbit {
                 if(problem!=""){
                     StopDirect(run,"previous",prefix+problem,false);return;
                 }
+                if(StopUnavailable(run,b.DirectResult,prefix))return;
                 if(b.DirectResult!=null&&b.DirectResult!="sent"){
                     StopDirect(run,"blocked",prefix+b.Status.Text,true);return;
                 }
@@ -117,6 +127,7 @@ partial class Orbit {
                     if(control!="ready"){
                         control=await b.PlayControl(false);
                         if(!StillCurrent(run,b,index,epoch))return;
+                        if(StopUnavailable(run,b.DirectResult,prefix))return;
                         if(control!="ready"){
                             queuePhase="check-"+control;
                             if(t-start>=45&&control!="wait"){
@@ -133,6 +144,7 @@ partial class Orbit {
                     notice.Text=prefix+"Открываем выбранную игру в Player…";
                     var result=await b.PlayControl(true);
                     if(!StillCurrent(run,b,index,epoch))return;
+                    if(StopUnavailable(run,b.DirectResult,prefix))return;
                     if(result!="pressed"&&!run.Requested){StopDirect(run,"button",prefix+"Кнопка Play изменилась. Проверьте страницу.",true);return;}
                     continue;
                 }

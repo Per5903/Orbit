@@ -39,6 +39,21 @@ partial class Orbit {
         var install=System.IO.Path.Combine(room,"Roblox","Versions","version-test","RobloxPlayerBeta.exe");
         Check(PlayerTarget.InstalledPath(install)&&!PlayerTarget.InstalledPath(install+".cmd")&&
             !PlayerTarget.InstalledPath(install.Replace("version-test","random"))&&!PlayerTarget.InstalledPath("RobloxPlayerBeta.exe"),"Only a versioned desktop Player installation");
+        Check(PlayerTarget.PlayerName("RobloxApp.exe")&&PlayerTarget.PlayerName("RobloxPlayerBeta.exe")&&
+            !PlayerTarget.PlayerName("Roblox.exe")&&!PlayerTarget.PlayerName(null),"Reject renamed installer and unnamed binaries");
+        int tries=0;
+        using(var unique=PlayerTarget.ChooseVerified(new[]{"first","FIRST","second"},"first",s=>{
+            tries++;return s=="second"?new System.IO.MemoryStream():null;
+        }))Check(tries==2&&unique!=null&&unique.CanRead,"A rejected handler can only fall back to a unique verified installation");
+        var one=new System.IO.MemoryStream();var two=new System.IO.MemoryStream();
+        Check(PlayerTarget.ChooseVerified(new[]{"one","two"},null,s=>s=="one"?one:two)==null&&!one.CanRead&&!two.CanRead,
+            "Ambiguous alternatives refused and both file leases released");
+        tries=0;
+        using(var preferred=PlayerTarget.ChooseVerified(new[]{"one","two"},"two",s=>{
+            tries++;return new System.IO.MemoryStream();
+        }))Check(tries==1&&preferred!=null,"Prefer verified registered client without opening older versions");
+        Check(PlayerTarget.ChooseVerified<System.IO.MemoryStream>(new[]{"one"},"one",s=>null)==null,
+            "No verified installation means no dispatch");
         var snap=new ResourceRead.Snapshot{Complete=true,WebKnown=true};
         snap.Game.Count=snap.Game.ReadCount=5;
         Check(!IncompleteSnapshot(snap),"Five players with complete memory counters");

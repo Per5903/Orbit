@@ -8,12 +8,44 @@ partial class Orbit {
     static bool FailsInput(Action action){
         try{action();return false;}catch(ArgumentException){return true;}
     }
+    void UnavailableGameTests(List<Profile> list){
+        const string site="https://www.roblox.com/";
+        const string path="games/"+GpoPlace+"/Title-Unavailable";
+        Check(Browser.UnavailableRoute(site+path,GpoPlace,404)&&
+            Browser.UnavailableRoute(site+"ru/"+path+"/?test=1",GpoPlace,200)&&
+            !Browser.UnavailableRoute(site+"en-us/"+path,Bee,403)&&
+            Browser.UnavailableRoute(site+"en-us/"+path,GpoPlace,403),
+            "Unavailable route requires the selected game and accepts localized official pages");
+        Check(!Browser.UnavailableRoute(site+path,GpoPlace,429)&&!Browser.UnavailableRoute(site+path,GpoPlace,0)&&
+            !Browser.UnavailableRoute(site+path,GpoPlace,503)&&!Browser.UnavailableRoute(site+path,GpoPlace,302),
+            "Rate limits, transport errors and intermediate redirects are distinct from an access denial");
+        Check(!Browser.UnavailableRoute("https://www.roblox.com.invalid/"+path,GpoPlace,200)&&
+            !Browser.UnavailableRoute(site+"login?next=/"+path,GpoPlace,200)&&
+            !Browser.UnavailableRoute(site+path+"-Demo",GpoPlace,200)&&
+            !Browser.UnavailableRoute(site+path+"/details",GpoPlace,200),
+            "Unrelated domains, return URLs and lookalike slugs do not stop a game launch");
+        var oldPlan=plan;string phase=queuePhase,previous=notice.Text;
+        try{
+            plan=BuildParty(list,GpoPlace,PartyRoute.Gpo,"","",false);
+            Check(!StopUnavailable(plan,"missing","")&&!StopUnavailable(plan,"unavailable","")&&!plan.Stopped,
+                "A missing button or unreadable response is not a Roblox refusal");
+            Check(StopUnavailable(plan,Browser.GameUnavailable,"1 / 2    ")&&plan.Stopped&&plan.Index==0&&
+                !plan.Requested&&plan.Opened==null&&queuePhase==Browser.GameUnavailable&&
+                notice.Text=="1 / 2    Roblox сообщает, что игра недоступна для этого входа. Код приватки ещё не нужен.",
+                "GPO access refusal stops before dispatch and does not advance to the next member");
+            plan=CardJourney(list[0],Bee);
+            Check(StopUnavailable(plan,Browser.GameUnavailable,"")&&plan.Stopped&&
+                notice.Text=="Roblox сообщает, что игра недоступна для этого входа.",
+                "An ordinary game card shows no GPO code advice");
+        }finally{plan=oldPlan;queuePhase=phase;notice.Text=previous;}
+    }
     async Task TogetherTests(){
         var original=data;
         try{
             data=data.CopyProfiles();
             var list=data.Profiles.Take(2).ToList();
             var p=list[0];var q=list[1];
+            UnavailableGameTests(list);
             var pair=BuildJourney(list,p.Key,Bee,Social.Pair,"",false);
             Check(pair.Steps.Count==2&&pair.Steps[0].Page==ProfilePage(q.Name)&&pair.Steps[1].Page==RequestsPage&&pair.Steps[1].Friend==ProfilePage(p.Name),"Pair uses profile and incoming requests");
             var main=BuildJourney(data.Profiles,p.Key,Bee,Social.Lead,"",false);

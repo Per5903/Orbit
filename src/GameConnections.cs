@@ -10,7 +10,7 @@ partial class Orbit {
         public string NativeIdentity="";
         public readonly ConnectionClock Counter=new ConnectionClock();
         public double Checked=-100,Since=-1;
-        public bool Announced;
+        public bool Announced,SoloAccepted;
         public SiteGame(string key,string place,string owner="",PlayerEvidence sample=null){
             Owner=owner;
             Evidence=sample??new PlayerEvidence(key,place);Place=place;

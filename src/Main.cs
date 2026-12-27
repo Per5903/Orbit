@@ -389,7 +389,8 @@ partial class Orbit : Ui {
     }
     void GameButtons(Form f,TextBox place){
         Gap(f.Body,Btn("Bee Swarm Simulator",()=>place.Text=Bee,"#393553"),6);
-        foreach(var game in data.Games.Where(x=>x.Id!=Bee))Gap(f.Body,Btn(game.Title,()=>place.Text=game.Id),6);
+        Gap(f.Body,Btn("Grand Piece Online",()=>place.Text=GpoPlace,"#393553"),6);
+        foreach(var game in data.Games.Where(x=>x.Id!=Bee&&x.Id!=GpoPlace))Gap(f.Body,Btn(game.Title,()=>place.Text=game.Id),6);
     }
     static Journey CardJourney(Profile p,string place){
         var run=BuildJourney(new List<Profile>{p},"",place,Social.Game,"",false);

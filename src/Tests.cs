@@ -94,6 +94,7 @@ partial class Orbit {
         Close();
     }
     async Task TestBody(){
+            if(Environment.GetCommandLineArgs().Contains("--gpo-lab")){Hide();await GpoLab();return;}
             if(Environment.GetCommandLineArgs().Contains("--web-lab")){Hide();await WebTests();return;}
             if(Environment.GetCommandLineArgs().Contains("--timing")){
                 Hide();

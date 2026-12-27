@@ -1,5 +1,15 @@
 # Release history
 
+## 1.13.0-preview.3 (local, unreleased)
+
+- Added a Grand Piece Online shortcut and a distinct message when Roblox marks the selected game unavailable.
+- Check both the Player executable and companion library before launch. If the registered installation fails, only one unambiguous verified alternative may be used. No protocol registration changes.
+- Check a single GPO menu without a server code. The check is restricted to a confirmed client launched from a profile card by this instance of Orbit.
+- Report why a menu cannot be read. The group queue stops on unsupported controls before starting the next client.
+- Exercise 102 steps against five local WPF windows in the full test suite. An in-memory test target checks 34 intended actions without sending input to Roblox.
+
+Добавлены быстрый выбор Grand Piece Online, проверка подписей EXE и DLL клиента и отдельное сообщение о недоступной игре. Проверить доступность меню GPO теперь можно на одном подключённом клиенте. Проверка не вводит код и не отправляет приглашения. [Инструкция](docs/party.md).
+
 ## 1.13.0-preview.2 (local, unreleased)
 
 - Added an opt-in experimental Windows UI Automation path for private server entry and party invitations. It requires exact controls, explicit role labels and shared room IDs. Compatibility with the live GPO client is unknown.

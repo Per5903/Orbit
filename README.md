@@ -1,6 +1,10 @@
 # Orbit
 
-**1.13.0-preview.2** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
+**1.13.0-preview.3** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
+
+В этой версии можно выбрать Grand Piece Online из карточки и проверить меню на одном клиенте. Orbit проверяет подписи Player EXE и DLL. Если зарегистрированный Player не прошёл проверку, Orbit выберет другую установку только при наличии ровно одной проверенной альтернативы. Реестр Windows не меняется.
+
+This preview adds a single-client menu check and a Grand Piece Online shortcut. It verifies both Player files and requires a unique verified alternative if the registered installation fails validation. It leaves Windows protocol settings unchanged.
 
 Здесь находится экспериментальная версия. Ссылка ниже ведёт на стабильную 1.12.0. / This source tree contains a preview. The download below is for stable 1.12.0.
 

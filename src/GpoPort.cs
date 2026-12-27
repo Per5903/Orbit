@@ -30,8 +30,7 @@ partial class Orbit {
     }
 
     sealed class LobbyPort {
-        static readonly string[] none=new string[0],main={"Grand Piece Online","Main Menu"},
-            servers={"Private Servers","Private Servers / Friends Join"},privatePanel={"Private Servers"},field={"Server Code"},
+        static readonly string[] none=new string[0],privatePanel={"Private Servers"},field={"Server Code"},
             submit={"Join Server","Join Private Server"},choice={"Select Destination","Sea Selection","Select Sea","Select Server"},
             worlds={"Server Info","Private Server Info"},party={"Party"},members={"Party Members"};
         readonly GpoWindow[] windows;
@@ -67,20 +66,37 @@ partial class Orbit {
             Func<bool> valid=()=>!cancel.IsCancellationRequested&&fresh()&&!lease.HasExited&&
                 LoadMeter.ForegroundPid(w.Handle)==w.Pid;
             if(!valid())return denied;
-            string self="@"+w.Nick;
-            string player="Player: "+self,leader="Leader: @"+windows[0].Nick;
+            return Route(step,execute,
+                (scope,labels,buttons,value,act)=>GpoAccessible.Try(w.Handle,w.Pid,valid,scope,labels,buttons,value,act),
+                delegate(int index,out string room,string[] labels){
+                    if(index==step.Slot)return GpoAccessible.ReadServer(w.Handle,w.Pid,valid,out room,labels);
+                    room="";
+                    if(index!=step.Peer||index<0||!valid())return Result.Unsafe;
+                    var peer=windows[index];
+                    if(!peer.Same())return Result.Unsafe;
+                    return GpoAccessible.ReadServer(peer.Handle,peer.Pid,()=>!cancel.IsCancellationRequested&&fresh()&&peer.Same(),out room,labels);
+                });
+        }
+
+        internal delegate Result InspectRoom(int slot,out string room,params string[] required);
+        // Keep the lookup and decision logic identical in the isolated lab.
+        // Only WithLease provides production callbacks to this code.
+        internal Answer Route(GpoFlow.Step step,bool execute,
+                Func<string[],string[],string[],Func<string>,bool,Result> probe,InspectRoom read){
+            if(cancel.IsCancellationRequested||!fresh()||!ValidPeer(step.Kind,step.Slot,step.Peer,windows.Length))return denied;
+            var w=windows[step.Slot];
+            string self="@"+w.Nick,player=GpoMenu.Player(w.Nick);
+            string leader="Leader: @"+windows[0].Nick;
             string other=step.Peer<0?"":"@"+windows[step.Peer].Nick;
-            Func<string[],string[],string[],Func<string>,bool,Result> probe=(scope,labels,buttons,value,act)=>
-                GpoAccessible.Try(w.Handle,w.Pid,valid,scope,labels,buttons,value,act);
             Func<string[],string[],string[],Result> actOn=(scope,labels,buttons)=>probe(scope,labels,buttons,null,execute);
             Func<string[],string[],Result> see=(scope,labels)=>probe(scope,labels,none,null,false);
             string id;
             Result state;
             switch(step.Kind){
                 case Op.Menu:
-                    return new Answer(probe(main,new[]{player},servers,null,false));
+                    return new Answer(probe(GpoMenu.Panels,new[]{player},GpoMenu.Buttons,null,false));
                 case Op.Open:
-                    return new Answer(actOn(main,new[]{player},servers));
+                    return new Answer(actOn(GpoMenu.Panels,new[]{player},GpoMenu.Buttons));
                 case Op.CheckField:
                 case Op.Fill:
                     // Keep the secret out of the discovery pass. The adapter will
@@ -98,24 +114,23 @@ partial class Orbit {
                     return new Answer(actOn(choice,none,new[]{target}));
                 case Op.PickServer:
                     if(String.IsNullOrEmpty(step.Server)||step.Slot==0)return denied;
-                    state=GpoAccessible.ReadServer(w.Handle,w.Pid,valid,out id);
+                    state=read(step.Slot,out id);
                     if(state==Result.Ready)return id==step.Server?new Answer(Result.Ready):denied;
                     if(state!=Result.Missing)return new Answer(state);
                     return new Answer(actOn(new[]{"Select Server","Server Selection"},none,new[]{"Join "+step.Server}));
                 case Op.World:
-                    state=GpoAccessible.ReadServer(w.Handle,w.Pid,valid,out id,player,target);
+                    state=read(step.Slot,out id,player,target);
                     return new Answer(state,id);
             }
             // Even when a confirmation arrives late, never operate on a different
             // server. Verify both ends immediately before dispatch.
             if(String.IsNullOrEmpty(step.Server))return denied;
-            state=GpoAccessible.ReadServer(w.Handle,w.Pid,valid,out id,player,target);
+            state=read(step.Slot,out id,player,target);
             if(state!=Result.Ready)return new Answer(state);
             if(id!=step.Server)return denied;
             if(step.Peer>=0){
                 var peer=windows[step.Peer];
-                if(!peer.Same())return denied;
-                state=GpoAccessible.ReadServer(peer.Handle,peer.Pid,()=>!cancel.IsCancellationRequested&&fresh()&&peer.Same(),out id,"Player: @"+peer.Nick,target);
+                state=read(step.Peer,out id,GpoMenu.Player(peer.Nick),target);
                 if(state!=Result.Ready)return new Answer(state);
                 if(id!=step.Server)return denied;
             }

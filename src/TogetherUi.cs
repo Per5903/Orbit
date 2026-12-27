@@ -53,10 +53,11 @@ partial class Orbit {
         if(run.GroupRun){next.Visibility=Visibility.Collapsed;DrawPartyStatus(run);return;}
         if(run.Solo){
             next.Visibility=Visibility.Collapsed;
-            var line=run.Stopped?"Открытие приостановлено. Проверьте страницу игры или окно Player.":
+            bool unavailable=run.Stopped&&queuePhase==Browser.GameUnavailable;
+            var line=unavailable?UnavailableNotice(run.Place):run.Stopped?"Открытие приостановлено. Проверьте страницу игры или окно Player.":
                 run.Requested?"Проверяем подключение к игре.":"Ожидаем запуск в Roblox Player.";
             Gap(cards,Framed(Col(T("@"+now.Account.Name,19,White,true),Wrapped(line,14),
-                Wrapped("При запросе входа или проверке продолжите на странице Roblox. Остановка закроет только свёрнутую страницу запуска.")),"#211E31",18,12,"#403762"),0,12);
+                Wrapped(unavailable?"Закройте страницу игры, чтобы вернуться к карточкам. Player не запущен.":"При запросе входа или проверке продолжите на странице Roblox. Остановка закроет только свёрнутую страницу запуска.")),"#211E31",18,12,"#403762"),0,12);
             return;
         }
         Gap(cards,Framed(Col(T("@"+now.Account.Name,19,White,true),Wrapped(now.Help,14),

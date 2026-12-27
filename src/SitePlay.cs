@@ -19,6 +19,12 @@ partial class Browser {
             };
             const overlays = document.querySelectorAll('dialog[open],[aria-modal=true],[role=dialog],.modal.in');
             if (Array.from(overlays).some(visible)) return 'dialog';
+            // A same-document redirect or late denial may replace a previously valid Play.
+            // Inspect only the game status area. No page text leaves the WebView.
+            const denied = document.getElementById('game-details-unavailable-container');
+            if (/\/games\/"+place+@"\/Title-Unavailable\/?$/i.test(location.pathname) ||
+                (visible(denied) && /\b(?:content not accessible|this experience is currently not available)\b/i
+                    .test(denied.innerText.replace(/\s+/g,' ')))) return 'game-unavailable';
             const matches = Array.from(document.querySelectorAll(
                 '#game-details-play-button-container button[data-testid=""play-button""]'
             )).filter(visible);
@@ -44,8 +50,12 @@ partial class Browser {
         if(fixture==null&&(!directIntent||nativeTarget==null||!PlayerTarget.GameSource(View.CoreWebView2.Source,requestedPlace)))return "route";
         if(click)playAttempted=true;
         try{
+            ulong navigation=activeNavigation;
             var value=await View.CoreWebView2.ExecuteScriptAsync(PlayControlScript(fixture==null?requestedPlace:"1537690962",fixture!=null,click));
             switch(value){
+                case "\"game-unavailable\"":
+                    if(released||navigation!=activeNavigation||!PageReady||hold||LaunchNumber>0)return "wait";
+                    RefuseGame();return GameUnavailable;
                 case "\"ready\"":return "ready";
                 case "\"pressed\"":return "pressed";
                 case "\"missing\"":return "missing";

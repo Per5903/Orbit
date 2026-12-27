@@ -48,25 +48,29 @@ static class Players {
         try{return windows.Select(p=>p.Id).ToArray();}
         finally{foreach(var p in windows)p.Dispose();}
     }
-    public static string PathToPlayer(){
-        if(Orbit.Isolated)throw new InvalidOperationException("Поиск Player отключён в изолированном режиме.");
-        string path=(Registry.GetValue(@"HKEY_CLASSES_ROOT\roblox-player\shell\open\command","","") as string??"").Split('"').ElementAtOrDefault(1);
-        if(!File.Exists(path)||!PlayerTarget.InstalledPath(path)){
-            path=null;
-            foreach(var folder in new[]{Environment.SpecialFolder.LocalApplicationData,Environment.SpecialFolder.ProgramFiles,Environment.SpecialFolder.ProgramFilesX86}){
-                string root=Environment.GetFolderPath(folder);
-                if(root=="")continue;
-                root=Path.Combine(root,"Roblox","Versions");
-                if(!Directory.Exists(root))continue;
-                try{
-                    path=Directory.GetDirectories(root,"version-*").Select(d=>Path.Combine(d,"RobloxPlayerBeta.exe"))
-                        .Where(f=>File.Exists(f)&&PlayerTarget.InstalledPath(f)).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
-                    if(path!=null)break;
-                }catch(UnauthorizedAccessException){}catch(IOException){}
-            }
+    public static string[] PlayerPaths(out string preferred){
+        preferred=null;
+        if(Orbit.Isolated)return new string[0];
+        var paths=new List<string>();
+        try{
+            string command=Registry.GetValue(@"HKEY_CLASSES_ROOT\roblox-player\shell\open\command","","") as string;
+            string registered=(command??"").Split('"').ElementAtOrDefault(1);
+            if(PlayerTarget.InstalledPath(registered)&&File.Exists(registered)){paths.Add(registered);preferred=registered;}
+        }catch(Exception){}
+        foreach(var folder in new[]{Environment.SpecialFolder.LocalApplicationData,Environment.SpecialFolder.ProgramFiles,Environment.SpecialFolder.ProgramFilesX86}){
+            string root=Environment.GetFolderPath(folder);
+            if(root=="")continue;
+            root=Path.Combine(root,"Roblox","Versions");
+            try{
+                if(!Directory.Exists(root)||(File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)continue;
+                foreach(string dir in Directory.EnumerateDirectories(root,"version-*").Take(32)){
+                    if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)continue;
+                    string path=Path.Combine(dir,"RobloxPlayerBeta.exe");
+                    if(PlayerTarget.InstalledPath(path)&&File.Exists(path))paths.Add(path);
+                }
+            }catch(UnauthorizedAccessException){}catch(IOException){}
         }
-        if(path==null)throw new Exception("Не найден Roblox Player. Установите его с roblox.com.");
-        return path;
+        return paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
     public static Process Start(){
         RequireFreePlayer();

@@ -9,23 +9,43 @@ using System.Windows;
 using System.Windows.Controls;
 using Op=GpoFlow.Op;
 using Result=GpoAccessible.Result;
+using MenuCheck=GpoAccessible.MenuCheck;
+
+// Shared by the read-only compatibility check and the ordinary menu step.
+internal static class GpoMenu {
+    internal static readonly string[] Panels={"Grand Piece Online","Main Menu"};
+    internal static readonly string[] Buttons={"Private Servers","Private Servers / Friends Join"};
+    internal static string Player(string nick){return "Player: @"+nick;}
+    internal static string Reason(MenuCheck result){
+        switch(result){
+            case MenuCheck.NoControls:return "Windows не видит доступных элементов внутри окна GPO.";
+            case MenuCheck.NoPanel:return "В окне GPO не найдена доступная панель главного меню.";
+            case MenuCheck.NoPlayer:return "В главном меню GPO не удалось подтвердить ник текущего игрока.";
+            case MenuCheck.NoButton:return "В меню GPO нет доступной кнопки Private Servers.";
+            case MenuCheck.Ambiguous:return "В меню GPO несколько совпадений. Однозначный выбор невозможен.";
+            case MenuCheck.Ready:return "Меню GPO доступно.";
+            default:return "Не удалось проверить окно GPO. Проверьте, что оно открыто и отвечает.";
+        }
+    }
+}
 
 partial class Orbit {
     enum LobbyMode { Off, Server, Team }
     LobbyMode lobbyMode;
     LobbyNames lobbyNames,preparedNames;
-    CancellationTokenSource gpoStop;
+    CancellationTokenSource gpoStop,menuStop;
     bool LobbyBusy {get{return gpoStop!=null;}}
     string lobbyStatus="";
     GpoWindow[] activeLobby;
     long freshUntil;
     void CheckLobbyState(){
+        if(menuStop!=null&&(plan==null||!StillChecking(plan,plan.Index)))menuStop.Cancel();
         if(!LobbyBusy||activeLobby==null)return;
         if(!CurrentLobby(activeLobby,gpoGroup.Target)||activeLobby.Any(w=>!w.Same())){StopLobby();return;}
         Interlocked.Exchange(ref freshUntil,Stopwatch.GetTimestamp()+4L*Stopwatch.Frequency);
     }
     TextBlock lobbyLine;
-    Task<LobbyPort.Answer> activeRead;
+    Task activeRead;
     sealed class LobbyNames {
         readonly string[] keys,names,accounts;
         public LobbyNames(IList<Profile> list,string[] aliases=null){
@@ -109,6 +129,8 @@ partial class Orbit {
         return true;
     }
     void StopLobby(){
+        if(singleMenuStop!=null)singleMenuStop.Cancel();
+        if(menuStop!=null)menuStop.Cancel();
         if(gpoStop!=null&&!gpoStop.IsCancellationRequested)gpoStop.Cancel();
     }
     void ForgetLobby(){
@@ -152,40 +174,44 @@ partial class Orbit {
     // A read-only probe on the previously enrolled menu avoids spending RAM
     // on four more players when the first client only exposes a render surface.
     async Task<bool> CheckPriorMenu(Journey run,int index){
-        if(!StillChecking(run,index)||activeRead!=null&&!activeRead.IsCompleted)return false;
+        var result=await InspectPriorMenu(run,index);
+        if(result==MenuCheck.Ready)return true;
+        if(plan==run&&run!=null&&run.Index==index&&!run.Stopped)run.Current.Help=GpoMenu.Reason(result);
+        return false;
+    }
+    async Task<MenuCheck> InspectPriorMenu(Journey run,int index){
+        if(run==null||!StillChecking(run,index)||menuStop!=null||activeRead!=null&&!activeRead.IsCompleted)return MenuCheck.Window;
         var p=run.Steps[index-1].Account;
         var key=LinkedKey(p);
-        if(!ConfirmedGpo(p,key))return false;
+        if(!ConfirmedGpo(p,key))return MenuCheck.Window;
         int pid=seen[key];
         string nick=lobbyNames.Actual(p.Key);
-        notice.Text="Проверяем меню GPO перед следующим запуском   ·   @"+nick;
+        notice.Text="Проверяем меню GPO перед следующим запуском   ·   окно "+index;
         using(var stop=new CancellationTokenSource(TimeSpan.FromSeconds(9))){
+            menuStop=stop;
             try{
                 IntPtr handle;
                 using(var process=Process.GetProcessById(pid)){
-                    if(process.SessionId!=Players.Session||LoadMeter.Key(process)!=key)return false;
+                    if(process.SessionId!=Players.Session||LoadMeter.Key(process)!=key)return MenuCheck.Window;
                     handle=process.MainWindowHandle;
                 }
                 var item=new GpoWindow(pid,handle,key,p.Key,nick);
                 for(int attempt=0;attempt<5;attempt++){
-                    if(!StillChecking(run,index)||!ConfirmedGpo(p,key)||!item.Same())return false;
+                    if(stop.IsCancellationRequested||!StillChecking(run,index)||!ConfirmedGpo(p,key)||!item.Same())return MenuCheck.Window;
                     var token=stop.Token;
-                    var trial=activeRead=Task.Run(delegate{
-                        var status=GpoAccessible.Try(handle,pid,()=>!token.IsCancellationRequested&&item.Same(),
-                            new[]{"Grand Piece Online","Main Menu"},new[]{"Player: @"+nick},
-                            new[]{"Private Servers","Private Servers / Friends Join"},null,false);
-                        return new LobbyPort.Answer(status);
-                    },token);
-                    if(await Task.WhenAny(trial,Task.Delay(4000,token))!=trial)return false;
+                    var trial=Task.Run(()=>GpoAccessible.InspectMenu(handle,pid,
+                        ()=>!token.IsCancellationRequested&&item.Same(),nick),token);
+                    activeRead=trial;
+                    if(await Task.WhenAny(trial,Task.Delay(4000,token))!=trial)return MenuCheck.Window;
                     var result=await trial;
-                    if(result.ResultCode==Result.Ready)return StillChecking(run,index)&&ConfirmedGpo(p,key);
-                    if(result.ResultCode!=Result.Missing)return false;
-                    if(attempt<4)await Task.Delay(900,token);
+                    if(stop.IsCancellationRequested||!StillChecking(run,index)||!ConfirmedGpo(p,key)||!item.Same())return MenuCheck.Window;
+                    if(result==MenuCheck.Ready||result==MenuCheck.Window||result==MenuCheck.Ambiguous||attempt==4)return result;
+                    await Task.Delay(900,token);
                 }
-            }catch(Exception){return false;}
-            finally{stop.Cancel();}
+            }catch(Exception){return MenuCheck.Window;}
+            finally{menuStop=null;stop.Cancel();}
         }
-        return false;
+        return MenuCheck.Window;
     }
     GpoWindow[] GetLobbyTargets(){
         if(Isolated||testingMode||!goodSnapshot||lobbyNames==null||plan!=null)return null;
@@ -235,7 +261,8 @@ partial class Orbit {
     async Task<LobbyPort.Answer> LobbyCall(LobbyPort port,GpoFlow.Step step,bool execute,CancellationToken cancel){
         if(activeRead!=null&&!activeRead.IsCompleted)throw new InvalidOperationException();
         cancel.ThrowIfCancellationRequested();
-        var task=activeRead=Task.Run(()=>port.Perform(step,execute),cancel);
+        var task=Task.Run(()=>port.Perform(step,execute),cancel);
+        activeRead=task;
         if(await Task.WhenAny(task,Task.Delay(5000,cancel))!=task){
             cancel.ThrowIfCancellationRequested();StopLobby();throw new TimeoutException();
         }

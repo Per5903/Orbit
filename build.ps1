@@ -128,6 +128,7 @@ if ($Test -or $FullTest) {
     Invoke-OrbitTest 'Demo' 'Orbit.exe' @('--demo','--check-demo') '' 45
     Invoke-OrbitTest 'QuickDemo' 'Orbit-Quick.exe' @('--demo','--check-demo') '' 45
     if ($FullTest) {
+        Invoke-OrbitTest 'GpoLab' 'Orbit.exe' @('--test','--offline','--gpo-lab') 'OK   GPO lab complete' 240
         Invoke-OrbitTest 'WebView' 'Orbit.exe' @('--test','--offline','--web-lab') 'Web lab complete' 240
         Invoke-OrbitTest 'Timing' 'Orbit.exe' @('--test','--offline','--timing') 'Timing complete*' 120
     }

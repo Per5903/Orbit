@@ -15,6 +15,23 @@ partial class Browser : Ui {
     bool directIntent,cancelledIntent;
     string requestedPlace="";
     public string DirectResult {get;private set;}
+    internal const string GameUnavailable="game-unavailable";
+    internal static bool UnavailableRoute(string source,string place,int status){
+        if(!(status>=200&&status<300||status==403||status==404||status==410||status==451))return false;
+        if(String.IsNullOrEmpty(source)||source.IndexOf("/Title-Unavailable",StringComparison.OrdinalIgnoreCase)<0||
+            String.IsNullOrEmpty(place)||Storage.Place(place)!=place)return false;
+        // Match the exact official route, never a slug embedded in a return URL or a description.
+        return System.Text.RegularExpressions.Regex.IsMatch(source,
+            @"\Ahttps://www\.roblox\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?games/"+place+@"/Title-Unavailable/?(?:[?#].*)?\z",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
+    string SelectedPlace {get{return requestedPlace!=""?requestedPlace:currentPlace;}}
+    void RefuseGame(){
+        if(released||hold||cancelledIntent||LaunchNumber!=0||DirectResult!=null)return;
+        DirectResult=GameUnavailable;
+        CancelAuto();
+        RevealPage();
+    }
     public bool WebsiteLaunch {get;private set;}
     public event Action<int,string> Dispatched;
     public event Action<bool> DispatchFailure;
@@ -26,7 +43,11 @@ partial class Browser : Ui {
     public void CancelAuto(){
         cancelledIntent=true;
         directIntent=false;
-        Status.Text="Запуск отменён. Для нового запуска закройте эту страницу и снова выберите игру.";
+        if(DirectResult==GameUnavailable){
+            Status.Text=Orbit.UnavailableNotice(SelectedPlace);
+            guideInfo.Text=Status.Text;
+            advanceButton.IsEnabled=false;
+        }else Status.Text="Запуск отменён. Для нового запуска закройте эту страницу и снова выберите игру.";
         if(nativeTarget!=null){nativeTarget.Dispose();nativeTarget=null;}
     }
     public event Action OnPlayerRequest,Paused,RateLimited;
@@ -297,6 +318,18 @@ partial class Browser : Ui {
                     return;
                 }
                 if(e.NavigationId!=activeNavigation||e.NavigationId==blockedId)return;
+                // Some unavailable pages finish as HTTP errors and never become PageReady.
+                // Preserve the more specific 429 path and ignore aborted or failed network loads.
+                if(!forwarded&&!hold&&!cancelledIntent&&LaunchNumber==0&&DirectResult==null&&
+                    UnavailableRoute(core.Source,SelectedPlace,e.HttpStatusCode)){
+                    if(directIntent||Party!=null)RefuseGame();
+                    else{
+                        PageReady=e.IsSuccess&&e.HttpStatusCode<300;
+                        Status.Text=Orbit.UnavailableNotice(SelectedPlace);
+                        RecheckHiddenPage();
+                    }
+                    return;
+                }
                 if(!forwarded&&!e.IsSuccess)RevealPage();
                 if(!forwarded){
                     PageReady=e.IsSuccess&&e.HttpStatusCode>=200&&e.HttpStatusCode<400;

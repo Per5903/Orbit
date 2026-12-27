@@ -113,6 +113,7 @@ partial class Orbit {
     }
     void RefreshFive(){
         ForgetExpiredInvite();
+        RefreshSingleMenu();
         detectedLabels.RemoveWhere(k=>!seen.ContainsKey(k)||!labels.ContainsKey(k));
         if(tab==FiveTab&&fiveLoad!=null&&(WindowState!=WindowState.Minimized||testingMode)){
             RefreshFiveCards();

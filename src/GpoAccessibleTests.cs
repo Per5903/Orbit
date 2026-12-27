@@ -7,6 +7,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using MenuCheck=GpoAccessible.MenuCheck;
 
 partial class Orbit {
     // Only the synthetic automation peers report "onscreen". The HWND remains off
@@ -18,6 +19,52 @@ partial class Orbit {
     }
 
     Action<string,string> testSink;
+    static async Task CheckMenuFixture(Ui window,StackPanel layout,int pid,Action<bool,string> check){
+        if(!Headless||!Isolated||!testingMode||Demo||window.IsActive||!window.IsVisible||
+            window.ShowActivated||window.ShowInTaskbar||window.Topmost||window.Left>=0||window.Top>=0)
+            throw new InvalidOperationException("Menu checks require a non-activating fixture.");
+        var hwnd=new WindowInteropHelper(window).Handle;
+        const string nick="SampleGuide";
+        int clicks=0,unexpected=0;
+        Func<bool> allow=()=>true;
+        Func<bool> forbidden=()=>{Interlocked.Increment(ref unexpected);return false;};
+        check(await Task.Run(()=>GpoAccessible.InspectMenu(hwnd,pid,forbidden,nick))==MenuCheck.Window&&
+              await Task.Run(()=>GpoAccessible.InspectMenuFixture(hwnd,pid+1,forbidden,nick))==MenuCheck.Window&&
+              unexpected==0,"Isolation rejects production and foreign PID probes before callbacks");
+        check(await Task.Run(()=>GpoAccessible.InspectMenuFixture(hwnd,pid,()=>false,nick))==MenuCheck.Window,
+              "Revoked window access cannot discover a menu");
+        Func<Task<MenuCheck>> read=delegate{
+            window.UpdateLayout();
+            return Task.Run(()=>GpoAccessible.InspectMenuFixture(hwnd,pid,allow,nick));
+        };
+        layout.Children.Clear();
+        var caption=window.Template.FindName("Caption",window) as FrameworkElement;
+        if(caption!=null)caption.Visibility=Visibility.Collapsed;
+        await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var result=await read();
+        check(result==MenuCheck.NoControls,"Empty fixture exposes no visible child controls: "+result);
+        string role=GpoMenu.Player(nick);
+        layout.Children.Add(GpoFixtureNode(new TextBlock{Text=role},role));
+        check(await read()==MenuCheck.NoPanel,"A visible label alone does not establish a main menu");
+        var body=new StackPanel();
+        layout.Children.Add(GpoFixtureNode(new GroupBox{Content=body},"Main Menu"));
+        body.Children.Add(GpoFixtureNode(new TextBlock{Text="@SampleGuide"},"@SampleGuide"));
+        var button=GpoFixtureNode(new Button{Content="Private Servers",Height=34,IsEnabled=false},"Private Servers");
+        button.Click+=delegate{clicks++;};
+        body.Children.Add(button);
+        check(await read()==MenuCheck.NoPlayer,"A nickname elsewhere or without a player role cannot identify an account");
+        body.Children.Add(GpoFixtureNode(new TextBlock{Text=role},role));
+        check(await read()==MenuCheck.NoButton,"Disabled server button is unavailable");
+        button.IsEnabled=true;
+        check(await read()==MenuCheck.Ready,"Expected player and available server button share one panel");
+        body.Children.Add(GpoFixtureNode(new Button{Content="Private Servers / Friends Join",Height=34},"Private Servers / Friends Join"));
+        check(await read()==MenuCheck.Ambiguous,"Two available alternatives cannot authorize a menu");
+        body.Children.RemoveAt(body.Children.Count-1);
+        layout.Children.Add(GpoFixtureNode(new GroupBox{Height=36},"Grand Piece Online"));
+        check(await read()==MenuCheck.Ambiguous,"Two candidate menu panels are ambiguous");
+        await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        check(clicks==0&&!window.IsActive,"Menu diagnosis never invokes a control or activates the fixture");
+    }
     async Task<GpoAccessible.Result> ProbeGpoFixture(Ui window,int pid,Func<bool> valid,
         string[] scope,string[] required,string[] targets,Func<string> value,bool execute){
         if(!Headless||!Isolated||Demo||window.IsActive||window.Left>=0||window.Top>=0||
@@ -168,6 +215,7 @@ partial class Orbit {
             result=await ProbeGpoFixture(window,pid,allow,rooms,none,new[]{"Join Room-A"},null,true);
             Check(result==GpoAccessible.Result.Done&&joins==1&&invitations==1,"Exact mock room name selects only its join sink "+result);
             Check(!window.IsActive&&clicks==1&&reads==1,"Local automation kept the fixture inactive");
+            await CheckMenuFixture(window,layout,pid,Check);
         }finally{
             testSink=null;window.Close();
         }
