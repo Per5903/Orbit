@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using Microsoft.Web.WebView2.Core;
+
+partial class Orbit {
+    async Task UpgradeTests(){
+        string a="1-201",b="2-202",c="2-208";
+        string[] old={a},two={a,b};
+        var f=new LaunchFlight();
+        Check(f.Begin(old,"A",0)&&!f.Begin(old,"B",1),"One reservation blocks duplicate Play");
+        Check(!f.Observe(old,2,true,false)&&f.Active,"Old Player cannot complete a launch");
+        Check(!f.Observe(two,3,true,false)&&!f.Observe(two,6.45,true,false)&&f.Observe(two,6.51,true,false)&&!f.Pending,"Web launch waits for a stable new process");
+        Check(f.Begin(old,"B",10)&&!f.Observe(new[]{a,b,"3-223"},11,true,false)&&f.Unclear,"Two candidates preserve the page");
+        f.Reset();f.Begin(old,"B",0);f.Observe(two,1,true,false);
+        Check(!f.Observe(new[]{a,c},6,true,false)&&f.Unclear,"Reused PID cannot satisfy the wait");
+        f.Reset();f.Begin(old,"",0,2,b);
+        Check(!f.Observe(new[]{a,c},2,true,false)&&f.Unclear,"Quick observes PID and birth time");
+        f.Reset();f.Begin(old,"",0,2,b);f.Observe(two,1,true,false);
+        Check(f.Observe(two,2.51,true,false)&&!f.Pending,"Native launch stabilizes before another dispatch");
+        f.Begin(old,"",0);f.Observe(old,36,true,false);Check(f.Unclear&&!f.Begin(old,"",37),"Timeout requires manual acknowledgement");
+        f.Reset();f.Begin(old,"",0);f.Observe(two,1,true,true);Check(f.Unclear,"Dialog interrupts a flight");
+        f.Reset();f.Begin(old,"",0);f.Observe(two,1,false,false);Check(f.Unclear,"Incomplete enumeration cancels automatic decisions");
+        Check(LaunchFlight.Candidate(old,old)==null&&LaunchFlight.Candidate(old,new[]{a,"2"})==null&&LaunchFlight.Candidate(old,new[]{b,c})==null&&LaunchFlight.Candidate(old,two)==b,"Journey checks the exact step delta");
+        Check(Browser.NavigationResult(false,true,CoreWebView2WebErrorStatus.ConnectionAborted).Contains("Player")&&
+            !Browser.NavigationResult(false,false,CoreWebView2WebErrorStatus.ConnectionAborted).Contains("Player"),"External protocol cancellation differs from failed navigation");
+        var gate=new LaunchBudget();
+        for(int i=0;i<5;i++)gate.Track(2*i,10500,8000);
+        gate.Begin(9);gate.Track(10,8500,6500);gate.Track(12,9500,7200);gate.Finish();
+        Check(gate.WorstRam==2000&&gate.WorstCommit==1500&&gate.Hold(5,12)=="","Learn observed physical and commit peaks");
+        gate.Track(14,7400,8000);Check(gate.Hold(5,14)!="","Preserve headroom beyond the configured minimum");
+        for(int i=0;i<3;i++)gate.Track(16+i*2,9000,2500);
+        Check(gate.Hold(5,20).Contains("Windows"),"Commit headroom independent of available RAM");
+        gate.Track(21,-1,null);Check(gate.Hold(5,21)!="","Unavailable samples cannot unlock automatic launch");
+        var w=new PoolWatch();var members=new List<PoolWatch.Member>{
+            new PoolWatch.Member{Key=a,Mask=3840,Cpu=16},new PoolWatch.Member{Key=b,Mask=3840,Cpu=14}};
+        w.Read(members,12,true,1);Check(!w.Load.HasValue,"Discard first sample for a new pool");
+        w.Read(members,12,true,2);w.Read(members,12,true,2);w.Read(members,12,true,3);
+        Check(!w.Alert&&w.Load==90&&w.Width==4,"Two processes share a single CPU mask, duplicate polls ignored");
+        w.Read(members,12,true,4);Check(w.Alert,"Pool pressure after three distinct high samples");
+        w.Read(members,12,false,5);Check(!w.Alert&&!w.Load.HasValue,"Unknown affinity removes stale warning");
+        members[1]=new PoolWatch.Member{Key=b,Mask=768,Cpu=10};w.Read(members,12,true,6);w.Read(members,12,true,7);
+        Check(w.Width==4&&w.Load==78,"Partial overlap is counted once");
+        var rm=new RoleTracker();
+        rm.Observe(1,2,"A");rm.Boundary();rm.Observe(2,1,"A");rm.Observe(1,2,"A");rm.Boundary();
+        Check(rm.Transition,"Mid-interval role swaps invalidate role rates");
+        rm.Boundary();Check(!rm.Transition,"Next stable role interval valid");
+        var policy=new PlayPolicy();
+        var windows=new[]{new PlayPolicy.Window(a,false),new PlayPolicy.Window(b,true)};
+        policy.Evaluate(windows,a,"",true,4,12,0);
+        var d=policy.Evaluate(windows,a,"",true,4,12,6,b);
+        Check(d[a].Protected&&d[b].Protected&&!d[b].Economize,"Delayed restoration protected while another player has focus");
+        Check(!policy.Evaluate(windows,a,"",true,4,12,7)[b].Economize,"Restore restarts background grace");
+        var engines=new Gpu3D.Engines();
+        engines.Add(1,"gpu0/slot1",40);engines.Add(2,"gpu0/slot1",40);engines.Add(2,"gpu1/slot1",60);engines.Add(2,"gpu0/slot1",30);
+        Check(engines.Peak[2]==60&&engines.Combined(new HashSet<int>{1,2})==80&&!engines.Combined(new HashSet<int>{1,3}).HasValue,"GPU engines grouped by adapter with completeness checks");
+        var life=new WebLifetime();var first=life.Reserve("a");first.Ready(1);first.Close(10);
+        first.Ended(2);Check(life.Draining==1&&!life.TimedOut(19.9)&&life.TimedOut(20),"Closed page still owns a draining slot");
+        first.Ended(1);var second=life.Reserve("a");second.Ready(1);first.Ended(1);
+        Check(life.Occupied("a")&&!second.Finished,"Old exit callback cannot retire a reused PID");
+        var third=life.Reserve("b");third.Ready(1);second.Close(22);
+        Check(life.Draining==0&&third.BrowserId==1,"Shared browser stays alive while another profile is open");
+        third.Close(24);life.ReleaseExpired(35);Check(life.Draining==0,"Explicit timeout recovery");
+        var plain=new Profile{Name="A"};var other=new Profile{Name="B"};
+        Check(Browser.Folder(plain)!=Browser.Folder(other),"Existing website folders keep distinct paths");
+        plain.SharedSite=other.SharedSite=true;
+        Check(Browser.Folder(plain)==Browser.Folder(other)&&Browser.NameFor(plain)!=Browser.NameFor(other),"New shared sites use unique non-user profile names");
+        var current=new Catalog{MaxPlayers=4};var save1=Storage.SaveUsage(current);current.MaxPlayers=6;var save2=Storage.SaveUsage(current);
+        await Task.WhenAll(save1,save2);Check(Storage.Load().MaxPlayers==6,"Delayed usage writes preserve the latest version");
+        current.MaxPlayers=8;var slow=Storage.SaveUsage(current);current.MaxPlayers=9;Storage.Save(current);
+        await slow;Check(Storage.Load().MaxPlayers==9,"Pending metadata never replaces newer transactional data");
+        Save();
+        ResourceRead.Bytes memory;
+        Check(ResourceRead.CommitRoom().HasValue&&ResourceRead.Read(Process.GetCurrentProcess().Id,out memory)&&memory.Resident>0&&memory.Commit>0&&(!memory.KnownPrivate||memory.Private<=memory.Resident),"Real Windows RAM and commit counters");
+        Func<int,int,PointSample> point=(slot,mask)=>new PointSample{seconds=slot*2,interval=2,playerCPU=12,systemCPU=25,
+            minimized=1,minimizedBits=mask,activeSlot=slot,transition=false,orphanCount=0,backgroundCPU=4,foregroundCPU=8,pooledBits=0,pooledWindows=0};
+        var sample1=point(1,2);var sample2=point(1,2);sample2.seconds=4;
+        var run1=new RunRecord{schema=2,game="Test",playerWindows=2,samples=new List<PointSample>{sample1,sample2}};
+        var run2=new RunRecord{schema=2,game="Test",playerWindows=2,samples=new List<PointSample>{sample1,point(2,1)}};
+        Check(run1.Valid()&&run2.Valid()&&!Comparable(run1,run2)&&Comparable(run1,run1),"Same minimized count with different roles warns");
+        sample2.transition=true;Check(!run1.Valid(),"Transition may not report a misleading foreground rate");
+        sample2.foregroundCPU=sample2.backgroundCPU=null;
+        Check(run1.Valid()&&!Comparable(run1,run1)&&Csv(run1).Contains("player_private_ws_MiB"),"Versioned numeric export without role estimates during transitions");
+        sample2.pooledBits=8;Check(!run1.Valid(),"Mask must fit the current run");
+    }
+}

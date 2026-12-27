@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+
+partial class Orbit {
+    sealed class FiveTile {
+        public Profile Account;
+        public Border Frame,Indicator;
+        public TextBlock State,Cpu,Memory;
+    }
+    readonly List<FiveTile> fiveTiles=new List<FiveTile>();
+
+    static TextBlock FiveCentered(string text,double size,string color,bool bold=true){
+        var line=T(text,size,color,bold);
+        line.TextAlignment=TextAlignment.Center;
+        return line;
+    }
+    Grid FivePortrait(int slot,Profile account){
+        string hue=account==null?"#555873":tileColors[ProfileHue(account.Name.ToLowerInvariant())];
+        Grid portrait;
+        if(account!=null&&data.ShowSkins)portrait=SkinStage(account,hue);
+        else{
+            portrait=new Grid{Width=99,Height=106};
+            var glass=Box(null,Line,0,11);
+            glass.Background=new LinearGradientBrush(Tint(hue,90),Tint(hue,18),65);
+            portrait.Children.Add(glass);
+            portrait.Children.Add(account==null?(FrameworkElement)Icon("\uE77B",25,"#8487A4"):Avatar(account,50));
+        }
+        var art=new Viewbox{Stretch=Stretch.Uniform,Child=portrait,MaxHeight=152};
+        var space=new Grid();space.Children.Add(art);
+        var number=Box(FiveCentered((slot+1).ToString("00"),11,White),"#CB151621",0,7);
+        number.Width=27;number.Height=22;
+        number.Margin=new Thickness(5,5,0,0);
+        number.HorizontalAlignment=HorizontalAlignment.Left;number.VerticalAlignment=VerticalAlignment.Top;
+        space.Children.Add(number);
+        return space;
+    }
+    Border FiveEmptySlot(int slot,bool available){
+        var body=new DockPanel();
+        Put(body,FivePortrait(slot,null),Dock.Top);
+        var addButton=LabelButton("\uE710","Добавить",()=>AddFive(this),"#403361","#E3D8FF");
+        addButton.Padding=new Thickness(3,6,3,6);
+        if(!available)addButton.Visibility=Visibility.Hidden;
+        Put(body,addButton,Dock.Bottom);
+        var free=FiveCentered("Свободно",14,"#979BB0");
+        free.Margin=new Thickness(0,10,0,10);body.Children.Add(free);
+        return Framed(body,available?"#1D1B2B":"#14151E",8,15,available?"#4E436B":"#292B38");
+    }
+    Border FiveProfileCard(int slot,Profile p,Journey run,bool canChange){
+        var tile=new FiveTile{Account=p};
+        fiveTiles.Add(tile);
+        var content=new StackPanel();
+        var portrait=FivePortrait(slot,p);
+        if(canChange){
+            var remove=IconButton("\uE711","Убрать @"+p.Name+" из быстрого доступа",()=>RemoveFive(p),"#251F36","#E5DCFF",11);
+            remove.Width=remove.Height=24;remove.Padding=new Thickness(4);
+            remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;
+            remove.Margin=new Thickness(0,4,4,0);portrait.Children.Add(remove);
+        }
+        content.Children.Add(portrait);
+        var titleLine=FiveCentered("@"+p.Name,15,White);
+        titleLine.ToolTip=titleLine.Text;
+        Gap(content,titleLine,9,3);
+        tile.State=T("",12,Muted,true);
+        tile.Indicator=Box(null,Muted,0,4);tile.Indicator.Width=tile.Indicator.Height=6;
+        var state=Row(tile.Indicator,tile.State);state.HorizontalAlignment=HorizontalAlignment.Center;
+        tile.State.Margin=new Thickness(5,0,0,0);
+        content.Children.Add(state);
+
+        var stats=new UniformGrid{Columns=2,Rows=1};
+        tile.Cpu=FiveCentered("—",13,White);tile.Memory=FiveCentered("—",13,White);
+        stats.Children.Add(Col(FiveCentered("CPU",11,Muted),tile.Cpu));
+        stats.Children.Add(Col(FiveCentered("ОЗУ",11,Muted),tile.Memory));
+        var line=new Border{Child=stats,BorderThickness=new Thickness(0,1,0,0),BorderBrush=B("#343641"),Padding=new Thickness(0,7,0,0)};
+        Gap(content,line,10,9);
+
+        string key=LinkedKey(p);
+        Button action=null;
+        if(key!=null){
+            int pid=seen[key];
+            action=LabelButton("\uE7F4","На экран",()=>WithPlayer(pid,key,FocusGame),"#1D433D",Mint);
+            action.ToolTip="Перейти к @"+p.Name+"  ·  PID "+pid;
+        }else if(run!=null&&run.Current.Account.Key==p.Key&&(run.Opened!=null||!run.Requested)){
+            action=Btn(run.Opened==null?"Продолжить":"К странице",ContinueJourney,"#4A3E74","#E4DBFF");
+            action.IsEnabled=!pausedByUser;
+        }else if(canChange){
+            action=LabelButton("\uE768","Играть",()=>StartCard(p,FivePlace),"#493878","#F4EFFF");
+            action.ToolTip=PlaceLabel(data,FivePlace)+"   ·   @"+p.Name;
+            action.IsEnabled=seen.Count==0&&!pausedByUser;
+        }
+        if(action!=null){
+            action.FontSize=13;action.Padding=new Thickness(3,6,3,6);
+            content.Children.Add(action);
+        }
+        tile.Frame=Framed(content,PanelBg,8,15);
+        return tile.Frame;
+    }
+
+    // Reuse the play monitor sample and update only the visible page.
+    void RefreshFiveCards(){
+        if(tab!=FiveTab||closedApp)return;
+        var run=plan!=null&&plan.Solo?plan:null;
+        int connected=0,opened=0;
+        foreach(var tile in fiveTiles){
+            var p=tile.Account;
+            bool active=run!=null&&run.Current.Account.Key==p.Key;
+            string key=LinkedKey(p);
+            if(key==null&&active&&CanBind(run,flight,flight.Detected)&&seen.ContainsKey(flight.Detected))
+                key=flight.Detected;
+            if(key!=null)opened++;
+            var sample=new PlayReading();
+            bool reading=key!=null&&playReadings.TryGetValue(key,out sample);
+            tile.Cpu.Text=reading&&sample.Cpu>=0?sample.Cpu.ToString("0.0")+"%":key==null?"—":"…";
+            tile.Memory.Text=reading?GB(sample.PrivateMB??sample.MemoryMB):key==null?"—":"…";
+            tile.Memory.ToolTip=reading?sample.MemoryHint:null;
+            bool lost=key!=null&&ServerLost(key);
+            bool online=!lost&&key!=null&&ServerConfirmed(key);
+            if(online)connected++;
+            bool front=online&&sample.State==PlayWindowState.Foreground;
+            string text=lost?"Связь потеряна":front?"В фокусе":online?"В игре":
+                active&&pausedByUser?"Пауза":key!=null?(active?"Подключение":"Окно открыто"):
+                active&&run.Requested?"Запуск Player":active&&run.Opened==null?"Ожидание":
+                active?(run.Fast&&run.Opened.Quiet?"Запуск":"На сайте"):
+                sessions.ContainsKey(p.Key)?"Сайт открыт":"Не запущен";
+            string color=lost?"#FFA7AE":online?Mint:active?"#D1BEFF":key!=null?"#FFD398":Muted;
+            tile.State.Text=text;
+            tile.State.Foreground=B(color);
+            tile.Indicator.Background=B(color);
+            tile.Frame.BorderBrush=B(lost?"#86434F":active?"#9B7DF4":front?"#54C5AA":online?"#2D615B":"#2D303D");
+            tile.Frame.Background=B(lost?"#2A1D29":active?"#29213F":online?"#152625":PanelBg);
+            tile.State.ToolTip=key==null?text:text+"  ·  PID "+seen[key];
+        }
+        sub.Text="Выбрано   "+fiveTiles.Count+" / 5      ·      Открыто окон   "+opened+"      ·      В игре   "+connected;
+    }
+}

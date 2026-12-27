@@ -1,0 +1,70 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+
+partial class Orbit {
+    Button HideOrbitSwitch(bool enabled){
+        var thumb=Box(null,"#FFFFFF",0,8);
+        thumb.Width=thumb.Height=14;
+        var track=Box(thumb,Line,3,11);
+        track.Width=36;track.Height=20;
+        var caption=T("Свернуть Orbit",13,White,true);
+        Button toggle=null;
+        Action paint=delegate{
+            track.Background=B(data.HideDuringPlay?"#24866F":"#494D60");
+            thumb.HorizontalAlignment=data.HideDuringPlay?HorizontalAlignment.Right:HorizontalAlignment.Left;
+            AutomationProperties.SetName(toggle,caption.Text+(data.HideDuringPlay?", включено":", выключено"));
+        };
+        toggle=Btn("",delegate{
+            var next=data.CopyProfiles();
+            next.HideDuringPlay=!data.HideDuringPlay;
+            Storage.Save(next);
+            data.HideDuringPlay=next.HideDuringPlay;
+            paint();
+        },"Transparent");
+        toggle.Content=Row(track,caption);
+        toggle.Padding=new Thickness(5,6,5,6);
+        toggle.IsEnabled=enabled;
+        toggle.ToolTip="Автоматически сворачивать Orbit при запуске игры";
+        paint();
+        return toggle;
+    }
+    void FivePage(){
+        var roster=Roster(data);
+        var run=plan!=null&&plan.Solo?plan:null;
+        bool canChange=plan==null&&sampling==null&&comparison==null;
+        var pick=LabelButton(GlyphFor("Игры"),"Сменить игру",FiveGame,"#3B3452","#E6DDFF");
+        pick.IsEnabled=canChange;
+        var heading=T(PlaceLabel(data,FivePlace),18,White,true);
+        heading.TextTrimming=TextTrimming.CharacterEllipsis;
+        heading.ToolTip="Place ID   "+FivePlace;
+        var detail=Wrapped("Выберите, с какого профиля играть. Для смены аккаунта сначала закройте Player.",12,"#C3BCD9");
+        detail.Margin=new Thickness(0,4,8,0);
+        var bar=Framed(Split(Col(heading,detail),pick),"#211E31",14,14,"#403762");
+        bar.Background=new LinearGradientBrush(Tint("#2D2547",255),Tint("#1D1D30",255),12);
+        tools.Children.Add(bar);
+        fiveTiles.Clear();
+        var group=new UniformGrid{Columns=5,Rows=1,Margin=new Thickness(-5,0,-5,0)};
+        for(int i=0;i<5;i++){
+            var profile=i<roster.Count?roster[i]:null;
+            var panel=profile!=null?FiveProfileCard(i,profile,run,canChange):
+                FiveEmptySlot(i,i==roster.Count&&canChange);
+            panel.Margin=new Thickness(5,0,5,0);group.Children.Add(panel);
+        }
+        cards.Children.Add(group);
+
+        var skinsButton=IconButton("\uE77B","Скины аккаунтов",SkinOptions,Line,"#C5B3FF",16);
+        var bench=LabelButton(GlyphFor("Тест игры"),sampling!=null?"Идёт замер":"Замер в игре",
+            sampling!=null?(Action)(()=>Navigate("Тест игры")):MeasureCurrent,Line,"#DDD6FB");
+        bench.IsEnabled=sampling!=null||canChange&&FiveBound()>0;
+        var windows=LabelButton(GlyphFor("В игре"),"В игре",()=>Navigate("В игре"),Line,"#DDD6FB");
+        Gap(cards,Split(HideOrbitSwitch(canChange),Row(skinsButton,bench,windows)),14);
+        fiveLoad=Wrapped("",12,Muted);
+        Gap(cards,Framed(fiveLoad,"#161720",12,11),12);
+        RefreshFive();
+    }
+}
