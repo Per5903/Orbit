@@ -35,9 +35,13 @@ partial class Orbit {
         if(sampling!=null){
             int front=Isolated?0:LoadMeter.ForegroundPid(LoadMeter.GetForegroundWindow());
             int? active=null;int mask=0;int index=0;
+            miniCount=0;
             foreach(var p in batch.Windows){
                 if(p.Id==front)active=index+1;
-                if(index<30&&LoadMeter.IsIconic(p.MainWindowHandle))mask|=1<<index;
+                if(LoadMeter.IsIconic(p.MainWindowHandle)){
+                    miniCount++;
+                    if(index<30)mask|=1<<index;
+                }
                 index++;
             }
             roles.Observe(active,mask,meter.PoolSignature+"|"+meter.AppliedPolicy);
@@ -57,7 +61,7 @@ partial class Orbit {
         var r=resources;if(r==null||closedApp)return;
         if(tab=="В игре"&&liveResources!=null){
             liveResources.Text="Частная ОЗУ   "+(r.Complete?ShortGB(r.Game.Private):"—")+"    ·    Без окна   "+
-                (r.Complete?r.Idle.Count.ToString():"—")+"    ·    "+PoolText();
+                (r.Complete?r.Idle.Count.ToString():"—")+"    ·    "+PoolText()+CapacityText();
             liveResources.Foreground=B(meter.Pool.Alert?"#FFD6A4":Muted);
             liveResources.ToolTip="Частная ОЗУ не включает общие страницы. Для эко-ядер и таймеров указано число окон, которым Windows применила настройку.";
         }
@@ -65,9 +69,10 @@ partial class Orbit {
         ramSummary.Text="Запас выделений Windows   "+ShortGB(meter.CommitRoomMB)+"     ·     "+PoolText();
         ramUsage.Text=GroupInfo("Игровые окна",r.Game,r.Complete)+"\n"+GroupInfo("Player без окна",r.Idle,r.Complete)+"\n"+
             GroupInfo("Диалоги Player",r.Dialog,r.Complete)+"\n"+GroupInfo("Страницы сайта",r.Web,r.WebKnown)+"\n"+GroupInfo("Orbit",r.Orbit);
-        launchReserve.Text=launches.Count>0?"Наибольшее падение доступной ОЗУ при запуске   "+SizeMB(launches.WorstRam)+"   ·   рост выделений   "+SizeMB(launches.WorstCommit):
+        string reserve=launches.Count>0?"Наибольшее падение доступной ОЗУ при запуске   "+SizeMB(launches.WorstRam)+"   ·   рост выделений   "+SizeMB(launches.WorstCommit):
             "Наблюдаем за пиками при запуске. Для следующего шага оставляем запас.";
-        if(webLife.Draining>0)launchReserve.Text+="    ·    Завершаются группы WebView2   "+webLife.Draining;
+        if(webLife.Draining>0)reserve+="    ·    Завершаются группы WebView2   "+webLife.Draining;
+        launchReserve.Text=reserve+CapacityText();
         manualWebRelease.Visibility=webLife.TimedOut(WebLifetime.Now)?Visibility.Visible:Visibility.Collapsed;
     }
     void ResourcePanel(){

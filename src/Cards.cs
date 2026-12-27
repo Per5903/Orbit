@@ -78,12 +78,21 @@ partial class Orbit {
         b.Width=34;b.Height=36;b.Padding=new Thickness(3);
         return b;
     }
-    void FocusProfile(Profile p){
-        var all=Players.Windows();
-        try{
-            var win=all.FirstOrDefault(w=>labels.ContainsKey(WindowKey(w))&&labels[WindowKey(w)]==p.Key);
-            if(win!=null)FocusGame(win);else {UpdatePlayers();Draw();}
-        }finally{foreach(var w in all)w.Dispose();}
+    void FocusProfile(Profile p,string expected){
+        if(Isolated||testingMode||closedApp)return;
+        if(goodSnapshot&&expected!=null&&seen.ContainsKey(expected)){
+            using(var batch=Players.Capture()){
+                if(ConfirmProfileFocus(goodSnapshot,expected,LinkedKey(p),batch.Complete,stableKeys,
+                    batch.Windows.Select(WindowKey).ToArray())&&!batch.Windows.Any(PlayerDialog)){
+                    var win=batch.Windows.FirstOrDefault(w=>w.Id==seen[expected]&&WindowKey(w)==expected);
+                    if(win!=null&&LoadMeter.ForegroundPid(win.MainWindowHandle)==win.Id&&!win.HasExited){
+                        FocusGame(win);return;
+                    }
+                }
+            }
+        }
+        notice.Text="Не удалось подтвердить окно Player. Обновляем список.";
+        RequestFlowUpdate();
     }
     static string Relative(DateTime date){
         if(date==default(DateTime))return "Ещё не открывали";
@@ -139,9 +148,10 @@ partial class Orbit {
         return star;
     }
     Border AccountCard(Profile p){
-        bool chosen=marked.Contains(p.Key),web=sessions.ContainsKey(p.Key),client=labels.ContainsValue(p.Key);
+        string linked=goodSnapshot?LinkedKey(p):null;
+        bool chosen=marked.Contains(p.Key),web=sessions.ContainsKey(p.Key),client=linked!=null;
         string accent=tileColors[ProfileHue(p.Name.ToLowerInvariant())];
-        string state=client?(web?"Player и сайт":"Окно Player"):web?"Сайт открыт":p.Used==default(DateTime)?"Новый профиль":"Не запущен";
+        string state=!goodSnapshot&&labels.ContainsValue(p.Key)?"Проверяем окно":client?(web?"Player и сайт":"Окно Player"):web?"Сайт открыт":p.Used==default(DateTime)?"Новый профиль":"Не запущен";
         string statusColor=client?Mint:web?"#A9C6FF":"#B4B9D0";
         var portrait=SkinStage(p,accent);
         var select=Mark(p,chosen);
@@ -188,10 +198,10 @@ partial class Orbit {
             ()=>Open(p,p.Used==default(DateTime)?"login":"home"),Line);
         site.ToolTip=web?"Вернуться к открытой странице аккаунта":"Открыть сайт в отдельном профиле";
         var play=LabelButton(client?"\uE7F4":"\uE768",client?"На экран":"Играть",
-            delegate{if(client)FocusProfile(p);else Play(p);},"Transparent",client?Mint:White);
+            delegate{if(client)FocusProfile(p,linked);else Play(p);},"Transparent",client?Mint:White);
         play.ToolTip=client?"Развернуть привязанный Player":"Открыть в Player   ·   "+game;
         play.Padding=site.Padding=new Thickness(3,0,3,0);play.Height=site.Height=36;
-        var choice=new DockPanel();
+        var choice=new DockPanel{IsEnabled=goodSnapshot};
         if(!client){
             var pick=ChooseCardPlace(p,true);
             Put(choice,pick,Dock.Right);

@@ -10,6 +10,7 @@ partial class Orbit {
         public string NativeIdentity="";
         public readonly ConnectionClock Counter=new ConnectionClock();
         public double Checked=-100,Since=-1;
+        public LaunchTimes Timing;
         public bool Announced,SoloAccepted;
         public SiteGame(string key,string place,string owner="",PlayerEvidence sample=null){
             Owner=owner;
@@ -53,7 +54,10 @@ partial class Orbit {
         if(plan!=null&&plan.Five&&plan.Requested&&plan.Opened!=null&&
            flight.Owner==plan.Current.Account.Key&&LaunchFlight.Strong(flight.Detected)&&
            flight.NativeKey==flight.Detected&&seen.ContainsKey(flight.Detected)&&!gameLinks.ContainsKey(flight.Detected)){
-            gameLinks.Add(flight.Detected,new SiteGame(flight.Detected,plan.Place,flight.Owner){NativeIdentity=flight.NativeKey});
+            gameLinks.Add(flight.Detected,new SiteGame(flight.Detected,plan.Place,flight.Owner){
+                NativeIdentity=flight.NativeKey,
+                Timing=flight.SeenAt>=flight.Started?new LaunchTimes(plan.Current.StartedAt,flight.Started,flight.SeenAt):null
+            });
         }
         foreach(var entry in gameLinks){
             var g=entry.Value;
@@ -66,6 +70,9 @@ partial class Orbit {
             RecordConnection(g,now);
             if(g.Evidence.Connected){
                 if(g.Since<0)g.Since=now;
+                if(goodSnapshot&&g.Timing!=null&&g.Timing.Connected<0&&g.Evidence.ConfirmedForStatistics&&ConnectionIssue(g)==""){
+                    g.Timing.Observe(now,false);Log(g.Timing.Describe());
+                }
             }else{
                 g.Since=-1;
                 if(!g.Announced&&ConnectionIssue(g)!=""){

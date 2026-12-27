@@ -226,10 +226,14 @@ partial class Orbit {
             Navigate("Все аккаунты");foreach(var p in data.Profiles)marked.Add(p.Key);
             Draw();await Task.Delay(110);Shot("selected-small.png");
             Check(searchFrame.ActualWidth>=120&&menuViewport.ScrollableHeight==0,"Narrow search bar stays usable with bulk actions");
-            data.ViewMode=2;labels["503-1234567"]=a.Key;Draw();UpdateLayout();
+            bool priorReliable=goodSnapshot;
+            data.ViewMode=2;labels["503-1234567"]=a.Key;goodSnapshot=false;Draw();UpdateLayout();
+            Check(!TestTree<Button>(cards).Any(bt=>System.Windows.Automation.AutomationProperties.GetName(bt)=="На экран"),
+                "An incomplete snapshot cannot focus an account from its previous label");
+            goodSnapshot=true;seen["503-1234567"]=503;Draw();UpdateLayout();
             Check(TestTree<Button>(cards).Any(bt=>System.Windows.Automation.AutomationProperties.GetName(bt)=="На экран")&&
                 TestTree<Button>(cards).Count(bt=>System.Windows.Automation.AutomationProperties.GetName(bt)=="Выбрать другую игру")==5,"Compact active profile gets a focus action without duplicate play buttons");
-            data.ViewMode=0;labels.Clear();
+            data.ViewMode=0;labels.Clear();seen.Remove("503-1234567");goodSnapshot=priorReliable;
             Navigate("Группы");await Task.Delay(110);Shot("groups-small.png");
             Navigate("В игре");await Task.Delay(100);Shot("play-empty.png");
             Navigate("Клиенты");await Task.Delay(100);Shot("clients-small.png");

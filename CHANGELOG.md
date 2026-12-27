@@ -1,5 +1,19 @@
 # Release history
 
+## 1.13.0-preview.5
+
+**Предварительная версия для Windows x64.** Стабильная версия остаётся 1.12.0. Интерфейс на русском языке.
+
+- Сохранённые составы из 2–6 своих карточек с порядком, лидером и игрой. Старая пятёрка остаётся без изменений. Шестое место добавляется вручную.
+- GPO поддерживает список точных @ников и переключатели каждого получателя. Ожидающее приглашение блокирует повтор. Автоприём предусмотрен только у выбранных участников от подтверждённого лидера.
+- Очередь учитывает недавние пики CPU, свободной памяти и выделений Windows. Появились раздельные времена запуска, прогноз для 6 и 10 окон, остановка при неясной привязке и ручной повтор обычной игры после сбоя.
+- АФК работает как 15-минутные напоминания. Удержание персонажа в игре отсутствует.
+- Перед откатом нужен отдельный бэкап каталога. Запись из β4 удалит новые именованные составы.
+
+**Пределы проверки.** Протестированы модели очереди, макеты меню GPO в пяти окнах WPF, изолированный WebView2, перенос каталога и интерфейс. Настоящие приватные серверы, отправка и принятие инвайтов в GPO, FPS и нагрузка 5–6 клиентов в игре не проверены. [Правила Roblox](https://en.help.roblox.com/hc/en-us/articles/56300668614548-Third-Party-Programs-and-Your-Roblox-Account) запрещают сторонний мультизапуск на одном устройстве и программы, играющие вместо пользователя. Возможны ограничения аккаунтов.
+
+**English.** Experimental Windows x64 build with a Russian interface, named 2–6 profile groups, individual invite switches, launch and memory diagnostics, guarded recovery and optional AFK reminders. Back up the catalog before downgrading. Saving in β4 drops named rosters. Real GPO compatibility and in-game performance with 5–6 clients are unverified. Roblox prohibits third-party multi-client tools on one device and automated gameplay. Account restrictions are possible. The executables are unsigned.
+
 ## 1.13.0-preview.4 (local, unreleased)
 
 - Both executables embed Inter and Inter Display for Cyrillic and Latin text. The account grid now puts the skin, profile state and next game on each card. Selection actions have their own row with a shortcut to group setup.

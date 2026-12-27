@@ -1,4 +1,4 @@
-﻿ORBIT 1.13.0-preview.4     Windows x64       Интерфейс на русском языке
+﻿ORBIT 1.13.0-preview.5     Windows x64       Интерфейс на русском языке
 
 Быстрый старт
 1. Распакуйте весь архив в отдельную папку, например в «Документы».
@@ -53,12 +53,12 @@
   Отдельная установка не требуется. Лицензия в Inter-LICENSE.txt.
 • «Запуск» показывает игру для следующего запуска. Выберите другую игру
   стрелкой рядом с «Играть». В окне сайта нажмите процент для сброса масштаба.
-• Выберите 2–5 карточек и нажмите «Мультизапуск» для настройки состава.
+• Выберите 2–6 карточек и нажмите «Мультизапуск» для настройки состава.
 
-Группа до пяти человек в версии 1.13.0-preview.4
+Группа до шести человек в версии 1.13.0-preview.5
 • По правилам Roblox сторонний мультизапуск на одном устройстве запрещён.
   Возможны ограничения аккаунта. Эта сборка экспериментальная.
-• «Ферма» → «Мультизапуск». Выберите от 2 до 5 своих профилей. Проверьте
+• «Ферма» → «Мультизапуск». Выберите от 2 до 6 своих профилей. Проверьте
   каждый вход отдельно, поскольку ник на карточке может отличаться.
   Перед стартом не должно быть открытых или фоновых Player.
   Очередь ждёт подтверждения каждого подключения, запаса CPU и ОЗУ.
@@ -91,15 +91,23 @@
   Код хранится в памяти до сброса или выхода. При ручном копировании
   другие программы могут читать буфер. Через 30 секунд Orbit пытается
   очистить только свою копию. Смена направления сбрасывает отметки.
-• Чтобы один твинк возвращал основу, назначьте его лидером, выберите First
-  Sea или Second Sea. В «Авто · выкл» выберите одну основу в разделе
-  «Возвращать основу в пати», затем нажмите «Вход + пати». Проверьте ники.
-  После сбора группы Orbit сверяет эту пару каждые 12 секунд. Держите окна
-  лидера и основы развёрнутыми. Остальные окна можно свернуть.
-  Лидер приглашает один раз после подтверждённого выхода. Основа принимает
-  только от него. До подтверждения возврата повторов нет. При неоднозначном
-  ответе контроль останавливается. «Остановить контроль» доступно в группе.
-  Проверено на модели меню. Работа в самой GPO пока не подтверждена.
+• В «Авто · выкл» → «Кого приглашать в пати» добавляйте @ники по одному
+  или кнопкой «Из группы». Первым поставьте лидера. Выберите «Вход + пати».
+  Непустой список ограничивает отправку отмеченными именами. Выключатели
+  не сбрасывают ожидающее приглашение. После подтверждённого вступления
+  и нового выхода возможен один новый инвайт. Внешний игрок отвечает сам.
+  Пустой список запускает разовый сбор группы. Окна включённых участников
+  и лидера должны оставаться развёрнутыми. «Остановить контроль» завершает
+  проверку и оставляет игру открытой. Проверено только на макетах меню.
+• «Составы» сохраняют игру и порядок карточек. Удалённого участника нужно
+  заменить в редакторе. Код и ссылки в составе не сохраняются.
+• «АФК / Напоминания» доступны после запуска группы. Отметьте нужные окна.
+  Через 15 минут Orbit напомнит проверить игру. «Стоп» выключит все таймеры.
+  Ввод не имитируется. Игра может отключить за бездействие.
+• При потере окна повтор запуска выполняется только по отдельной команде
+  и при отсутствии всех Player. Доступно только для обычной игры.
+• Прогноз на 6 и 10 окон требует замеров хотя бы двух подключённых игроков
+  в одном плейсе. Десять окон в этой версии не запускаются.
 • В ручном режиме отметьте вход на сервер на карточках. У лидера отметьте создание
   пати. «Сбор пати» составляет очередь из тех, кто вошёл и ещё вне пати.
   Отправьте и примите приглашения в самой игре, затем отметьте участников.
@@ -143,7 +151,7 @@ Inter and Inter Display are bundled. See Inter-LICENSE.txt.
 Sign in only through Roblox. The experimental group queue needs a clean start
 with no running Player. Roblox prohibits third-party multi-instance tools
 and may restrict accounts. There is no live performance validation for GPO.
-Use Ферма → Мультизапуск to prepare 2–5 profiles. The first is the leader.
+Use Ферма → Мультизапуск to prepare 2–6 profiles. The first is the leader.
 To check a single client, start Grand Piece Online from its profile card.
 Keep the main menu visible. In Мультизапуск → GPO choose Проверить меню GPO.
 This read-only probe checks Windows controls without entering a code.
@@ -153,14 +161,22 @@ Real GPO support is unconfirmed. The queue stops if a required control is
 missing. Continue manually if needed. No global input. The code is kept in
 memory until cleared or Orbit exits. Other apps can read a copied code.
 A group link is not saved in the catalog. WebView2 can keep website history.
-Select 2–5 cards to open group setup. Запуск is the next game on the card.
-For optional party restoration put the alternate account first. Select
-one main account under Возвращать основу в пати before choosing Вход + пати.
-After formation keep these two windows visible. One invite and acceptance
-per verified departure. No retries on uncertain delivery. Stop with
-Остановить контроль. Manual tracking uses your own marks.
+Select 2–6 cards to open group setup. Запуск is the next game on the card.
+Use Составы for saved groups. Кого приглашать в пати accepts exact usernames
+with separate switches. Empty means one round of local invitations. External
+players accept themselves. No retry until confirmed membership and exit.
+АФК only provides 15-minute reminders. The app does not prevent idle kicks.
 Background savings are optional. Minimize unrelated windows yourself.
 Protect your local profile folder. Do not send sign-in data with bug reports.
 
 https://github.com/Per5903/Orbit
 https://github.com/Per5903/Orbit/releases
+
+Перед сменой версии закройте Orbit. Сохраните отдельную копию файла
+%LOCALAPPDATA%\OrbitRoblox\catalog.dat в личной папке. Запись из β4 удаляет
+именованные составы β5. Восстанавливайте копию при закрытом менеджере под
+той же учётной записью Windows, сохранив текущий файл отдельно.
+
+Close Orbit before switching versions. Copy the file above to a private
+folder. A save in β4 drops β5 named rosters. Restore the copy with Orbit
+closed under the same Windows account. Keep the newer file separately.

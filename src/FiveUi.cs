@@ -51,12 +51,22 @@ partial class Orbit {
         bar.Background=new LinearGradientBrush(Tint("#2D2547",255),Tint("#1D1D30",255),12);
         tools.Children.Add(bar);
         fiveTiles.Clear();
-        var group=new UniformGrid{Columns=5,Rows=1,Margin=new Thickness(-5,0,-5,0)};
-        for(int i=0;i<5;i++){
+        var group=new UniformGrid{Margin=new Thickness(-5,-5,-5,-5)};
+        // Measure the outer viewport, so a scrollbar appearing between layouts
+        // cannot repeatedly flip the grid across its breakpoint.
+        Action layout=delegate{
+            int columns=scroll.ActualWidth>=GroupLimit*150?GroupLimit:3;
+            if(group.Columns==columns)return;
+            group.Columns=columns;
+            group.Rows=(GroupLimit+columns-1)/columns;
+        };
+        layout();
+        group.SizeChanged+=delegate{layout();};
+        for(int i=0;i<GroupLimit;i++){
             var profile=i<roster.Count?roster[i]:null;
             var panel=profile!=null?FiveProfileCard(i,profile,run,canChange&&!gpoGroup.Active):
                 FiveEmptySlot(i,i==roster.Count&&canChange&&!gpoGroup.Active);
-            panel.Margin=new Thickness(5,0,5,0);group.Children.Add(panel);
+            panel.Margin=new Thickness(5);group.Children.Add(panel);
         }
         cards.Children.Add(group);
 
@@ -66,10 +76,12 @@ partial class Orbit {
         bench.IsEnabled=sampling!=null||canChange&&FiveBound()>0;
         var windows=LabelButton(GlyphFor("В игре"),"В игре",()=>Navigate("В игре"),Line,"#DDD6FB");
         var switches=Row(HideOrbitSwitch(canChange),PartyEcoOption(canChange));
-        Gap(cards,Split(switches,Row(skinsButton,bench,windows)),10);
+        Gap(cards,Split(switches,Row(RosterLibraryButton(),skinsButton,bench,windows)),10);
         fiveLoad=Wrapped("",12,Muted);
         Gap(cards,Framed(fiveLoad,"#161720",12,11),8);
         PartyFooter(roster,run,canChange);
+        RecoveryPanel(cards,roster);
+        IdlePanel(cards);
         RefreshFive();
     }
 }

@@ -57,6 +57,7 @@ partial class Orbit {
                     if(scope.Contains("Party")&&!Together&&
                         (labels.Contains("Not in a party")&&buttons.Contains("Create Party")||buttons.Contains("Invite @SampleMain")))
                         return ReinstateResult.Ready;
+                    if(scope.Contains("Party"))return ReinstateResult.Missing;
                     return ReinstateResult.Unsafe;
                 },
                 delegate(int index,out string room,string[] required){

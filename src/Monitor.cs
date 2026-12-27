@@ -38,6 +38,7 @@ partial class Orbit {
         Put(main,warningBar,Dock.Top);
     }
     void Pulse(){
+        UpdateCapacity();
         double t=elapsed.Elapsed.TotalSeconds;
         bool fresh=meter.SystemFresh;
         if(!fresh)pressure.BreakSeries();
@@ -58,11 +59,15 @@ partial class Orbit {
         if(pressure.Active&&fresh&&meter.PlayerCpuReady&&seen.Count>0&&meter.Cpu>=data.CpuLimit&&meter.Cpu-meter.PlayerCpu>meter.PlayerCpu)
             warning.Text="Новые запуски на паузе   ·   Player "+meter.PlayerCpu.ToString("0.0")+"% CPU   ·   вне Player ≈ "+(meter.Cpu-meter.PlayerCpu).ToString("0")+"%   ·   Нагрузка → Диагностика";
         if(!pressure.Active&&meter.Pool.Alert)warning.Text="Фон использует "+meter.Pool.Load.Value.ToString("0")+"% времени пула. Выберите «Мягкий» или больше ЛП.";
+        if(idleDue>0&&warningBar.Visibility!=Visibility.Visible){
+            warningBar.Visibility=Visibility.Visible;
+            warning.Text="АФК   ·   Окон для проверки   "+idleDue+"      Мультизапуск → Напоминания";
+        }
         if(mini==null)return;
         miniLoad.Text="CPU "+(fresh?meter.Cpu.ToString("0")+"%":"…")+"   ·   Своб. "+(meter.FreeMB>=0?GB(meter.FreeMB):"…");
         miniPlayer.Text="Player   "+seen.Count+"   ·   "+(fresh&&meter.PlayerCpuReady?meter.PlayerCpu.ToString("0.0")+"%":"…")+" CPU   ·   "+(resources!=null&&resources.Complete&&resources.Game.Private.HasValue?ShortGB(resources.Game.Private):"WS "+GB(meter.UsedMB));
         miniStatus.Foreground=B(pressure.Active?"#FFB579":Mint);
-        miniStatus.Text=pressure.Active?"Нагрузка высокая   ·   запуск на паузе":pausedByUser?"Пауза входа":sampling!=null?"Идёт замер   ·   "+sampling.Elapsed.TotalSeconds.ToString("0")+" с":queueRunning||busy?"Идёт запуск":"Обновление каждые 2 секунды";
+        miniStatus.Text=pressure.Active?"Нагрузка высокая   ·   запуск на паузе":idleDue>0?"АФК   ·   Окон для проверки   "+idleDue:pausedByUser?"Пауза входа":sampling!=null?"Идёт замер   ·   "+sampling.Elapsed.TotalSeconds.ToString("0")+" с":queueRunning||busy?"Идёт запуск":"Обновление каждые 2 секунды";
     }
     string HoldLaunch(int open,bool web,bool automatic=false){
         if(pausedByUser||playerDialogOpen)return "Запуск на паузе";

@@ -9,16 +9,20 @@ using System.Threading.Tasks;
 internal sealed class GpoFlow {
     internal enum Op {
         Menu, Open, CheckField, CheckJoin, Fill, Join, Destination, PickServer,
-        World, OpenParty, CreateParty, LeaderParty, Invite, Accept, Membership, OutsideParty, Finished
+        World, OpenParty, CreateParty, LeaderParty, Invite, Accept, Membership, OutsideParty, Finished,
+        NickMembership, NickInvite
     }
     internal sealed class Step {
         public readonly int Slot,Peer;
         public readonly Op Kind;
-        public readonly string Server;
-        public Step(int slot,Op kind,int peer,string server){Slot=slot;Kind=kind;Peer=peer;Server=server;}
+        public readonly string Server,Recipient;
+        public Step(int slot,Op kind,int peer,string server,string recipient=null){
+            Slot=slot;Kind=kind;Peer=peer;Server=server;Recipient=recipient;
+        }
         public bool Writes {get{
             return Kind==Op.Open||Kind==Op.Fill||Kind==Op.Join||Kind==Op.Destination||
-                   Kind==Op.PickServer||Kind==Op.OpenParty||Kind==Op.CreateParty||Kind==Op.Invite||Kind==Op.Accept;
+                   Kind==Op.PickServer||Kind==Op.OpenParty||Kind==Op.CreateParty||Kind==Op.Invite||Kind==Op.Accept||
+                   Kind==Op.NickInvite;
         }}
     }
     internal sealed class Reply {
@@ -27,7 +31,7 @@ internal sealed class GpoFlow {
         public Reply(bool ok,string server=null){Ok=ok;Server=server;}
     }
     readonly int count;
-    readonly bool party;
+    readonly bool party,namesOnly;
     readonly Func<Step,Task<Reply>> attempt;
     readonly Action<int,bool> confirmed;
     readonly CancellationToken cancel;
@@ -36,9 +40,9 @@ internal sealed class GpoFlow {
     internal string Error {get;private set;}
     bool started;
     string server;
-    internal GpoFlow(int n,bool withParty,Func<Step,Task<Reply>> action,Action<int,bool> mark,CancellationToken stop){
-        if(n<2||n>5||action==null||mark==null)throw new ArgumentException();
-        count=n;party=withParty;attempt=action;confirmed=mark;cancel=stop;
+    internal GpoFlow(int n,bool withParty,Func<Step,Task<Reply>> action,Action<int,bool> mark,CancellationToken stop,bool selectedNames=false){
+        if(n<2||n>Orbit.GroupLimit||action==null||mark==null)throw new ArgumentException();
+        count=n;party=withParty;namesOnly=selectedNames;attempt=action;confirmed=mark;cancel=stop;
     }
     async Task<bool> Send(int slot,Op op,int peer=-1){
         cancel.ThrowIfCancellationRequested();
@@ -76,7 +80,7 @@ internal sealed class GpoFlow {
         if(party){
             if(!await Send(0,Op.OpenParty)||!await Send(0,Op.CreateParty)||!await Send(0,Op.LeaderParty))return false;
             confirmed(0,true);
-            for(int i=1;i<count;i++){
+            for(int i=1;!namesOnly&&i<count;i++){
                 if(!await Send(0,Op.World)||!await Send(i,Op.World)||!await Send(0,Op.LeaderParty))return false;
                 if(!await Send(0,Op.Invite,i))return false;
                 if(!await Send(i,Op.Accept,0))return false;
@@ -87,7 +91,7 @@ internal sealed class GpoFlow {
         }
         for(int i=0;i<count;i++){
             if(!await Send(i,Op.World))return false;
-            if(party&&!await Send(i,i==0?Op.LeaderParty:Op.Membership,i==0?-1:0))return false;
+            if(party&&(!namesOnly||i==0)&&!await Send(i,i==0?Op.LeaderParty:Op.Membership,i==0?-1:0))return false;
         }
         Current=new Step(0,Op.Finished,-1,server);
         return true;

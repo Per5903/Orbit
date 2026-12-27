@@ -1,4 +1,4 @@
-# Orbit 1.13.0-preview.4
+# Orbit 1.13.0-preview.5
 
 Локальная предварительная сборка для Windows x64. Стабильная [1.12.0](https://github.com/Per5903/Orbit/releases/tag/v1.12.0) открывает один Player.
 
@@ -6,7 +6,7 @@
 
 ## Как устроена группа
 
-**Ферма → Мультизапуск** собирает от двух до пяти выбранных карточек. Сверьте вход на сайте Roblox для каждой карточки. Подпись задаётся вручную и может отличаться от настоящего имени. Первая карточка — лидер.
+**Ферма → Мультизапуск** собирает от двух до шести выбранных карточек. Сверьте вход на сайте Roblox для каждой карточки. Подпись задаётся вручную и может отличаться от настоящего имени. Первая карточка — лидер.
 
 | Вариант | Что произойдёт |
 | --- | --- |
@@ -16,6 +16,8 @@
 | GPO | Открывается меню Grand Piece Online. Для сервера внутри игры есть отдельное поле кода. |
 
 Открытые окна и фоновые процессы Player блокируют начало новой группы. Состав проверяется и перед каждым шагом. Следующий профиль ждёт предыдущего подключения и стабильных показателей CPU и памяти. При неясном результате запуска Orbit не повторяет запрос. При 429 или проверке приостановите запуск и следуйте подсказкам Roblox. «Остановить» сохраняет уже открытые игры.
+
+**Составы** сохраняют название, игру и порядок карточек. Добавление шестой карточки выполняется вручную. Создайте копию состава, чтобы поменять игру или лидера для нового сценария. Если карточка удалена, замените её в редакторе. Подставлять другой профиль по похожему имени Orbit не будет. Секреты и настройки приглашений в состав не входят.
 
 ## Проверка на одном клиенте
 
@@ -48,17 +50,17 @@
 
 **Проверки.** Автономные тесты на пяти участниках моделируют положительные и отрицательные ответы. Отдельный тест проверяет 102 шага на пяти окнах WPF через Windows. Для всех 34 действий он сверяет выбранные поля и кнопки с ожидаемыми целями. Для сохранения фокуса тесты записывают выбранную цель в памяти, не отправляя нажатия и код в Player. Фактическое выполнение действий в игре и расположение её элементов не проверены.
 
-## Возврат основы в пати
+## Приглашения по никам
 
-![Настройка возврата на примере вымышленных аккаунтов](party-setup.png)
+![Настройка локального и внешнего получателей](party-setup.png)
 
-1. В **Аккаунтах** выберите 2–5 своих карточек и нажмите **Мультизапуск**. Через **Сменить лидера** поставьте твинка первым. Проверьте, что основа тоже в этой группе.
-2. Выберите **GPO**, First Sea или Second Sea. Откройте настройки **Авто · выкл** и проверьте ники. В разделе **Возвращать основу в пати** выберите одну основу, затем нажмите **Вход + пати**. В подтверждении проверьте направление приглашения. Этот выбор действует только для текущей группы.
-3. Первоначальный сбор охватывает всю группу. После подтверждения всех участников Orbit проверяет выбранную пару каждые 12 секунд. Окна этой пары должны оставаться развёрнутыми. Остальные можно свернуть.
-4. Для возврата нужны один сервер и мир, отрицательная сверка членства с обеих сторон, явная надпись **Not in a party** и кнопка **Create Party** у основы. Кнопку создания Orbit при проверке не нажимает. Открытое приглашение блокирует повтор. Лидер приглашает по точному нику, основа принимает только от него. Новая попытка возможна лишь после подтверждённого возврата и следующего выхода.
-5. Если состав неоднозначен, нужные поля скрыты или ответ не пришёл, контроль остановится. Проверьте состояние в игре. **Остановить контроль** прерывает наблюдение без закрытия Player. Для ручного списка выберите **Сбор пати → Следить за составом**. Укажите одного участника или всех, отмечайте отправку и вступление вручную. При выходе снимите отметку **В пати**.
+1. Поставьте выбранного лидера первым. Откройте **GPO**, выберите First Sea или Second Sea и нажмите **Авто · выкл**. Сверьте реальные ники в игре.
+2. В **Кого приглашать в пати** вводите по одному точному @нику. **Из группы** добавляет участников кроме лидера. Галочкой можно выключить каждого отдельно. Для применения нажмите **Вход + пати**.
+3. Пустой список означает разовый сбор всей группы. С непустым списком приглашения получают только отмеченные игроки. Если выключены все, новых отправок нет. Внешний игрок принимает сам. Автоприём возможен только в проверенном окне группы и только от выбранного лидера.
+4. На время проверки оставьте развёрнутыми окна лидера и включённых участников. Для приглашения нужен доступный Windows состав пати с ролью лидера и точная кнопка. Локально дополнительно проверяются оба окна, сервер и состояние вне пати.
+5. Если игрок уже в пати, отправки нет. После приглашения переключатели не сбрасывают ожидание. Для нового приглашения требуется подтверждённое вступление и новый выход. Неясная доставка не ведёт к повторным отправкам. **Остановить контроль** оставляет Player открытым.
 
-Проверки на искусственном меню включают выход, возврат, устаревшие надписи и ожидающее приглашение. Они не подтверждают поддержку этих надписей в GPO.
+В реальной GPO доступность нужных Windows-элементов ещё предстоит проверить. Если видна только игровая картинка, используйте ручную сверку.
 
 ## Ручной вход и пати в GPO
 
@@ -75,9 +77,13 @@
 
 Мониторинг, отчёт об ОЗУ и замер в игре используют один набор счётчиков за интервал. В автономном тесте на пять окон приходится пять чтений счётчиков за интервал. Экономия относится к опросу менеджера. Проверки с реальной нагрузкой в GPO и измерения FPS не проводились.
 
+**АФК / Напоминания** доступны после подтверждения запуска группы. Включайте по одному окну или сразу все. Через 15 минут появляется напоминание. «Проверил» запускает новый отсчёт. «Стоп» выключает все напоминания. Потеря привязки отключает напоминание для этого окна. Orbit не имитирует ввод и не предотвращает отключение за бездействие.
+
+При потере окна группа показывает его после двух полных проверок. Повтор обычной игры возможен по отдельной команде только при отсутствии всех Player. Для других маршрутов повтор отключён. [Что показывают замеры и прогноз](performance.md).
+
 ## English
 
-This local preview adds a separate queue for two through five selected profiles. [Roblox rules](https://en.help.roblox.com/hc/en-us/articles/56300668614548-Third-Party-Programs-and-Your-Roblox-Account) prohibit third-party multi-instance tools and automatic gameplay. Account restrictions are possible. Stable 1.12.0 remains separate.
+This local preview adds a separate queue for two through six selected profiles. [Roblox rules](https://en.help.roblox.com/hc/en-us/articles/56300668614548-Third-Party-Programs-and-Your-Roblox-Account) prohibit third-party multi-instance tools and automatic gameplay. Account restrictions are possible. Stable 1.12.0 remains separate.
 
 Use **Ферма → Мультизапуск**. Check signed-in identities before starting. The queue requires zero running Player processes. It waits for the previous connection and resource headroom. It stops on an uncertain launch. Stopping the queue leaves existing windows open. A leader profile or a private server invitation may require Join on Roblox.
 
@@ -89,8 +95,10 @@ GPO is manual by default. The opt-in **Вход + пати** preview attempts to
 
 The experiment needs a named account, a writable Server Code field, a separate join button, world selection, server IDs, explicit party roles and an invitation labelled with the leader’s username. It does not send global input. A provider might activate a window. An action already sent cannot be recalled. Isolated checks use mock responses for five players and inspect an offscreen WPF fixture with simulated writes. They do not prove compatibility with the actual game.
 
-For optional party restoration place your alternate account first with **Сменить лидера**. Choose First Sea or Second Sea, open **Авто · выкл**, select one main account under **Возвращать основу в пати**, then choose **Вход + пати**. Verify the pair before starting. After initial formation, the observer checks both windows every 12 seconds. Keep both visible. It requires the same room and named player controls, a positive **Not in a party** message and no pending invitation. One addressed invitation and acceptance are allowed per confirmed departure. Only verified membership on both sides re-arms the observer. Uncertain delivery or missing controls stop it. **Остановить контроль** stops observation. The separate **Сбор пати → Следить за составом** list tracks manual marks only.
+Use **Составы** to save an ordered selection with a game. **Из группы** adds followers to the invitation list. You can also add exact external usernames. A nonempty list limits invitations to enabled entries. An empty list uses the one-time local group flow. Local acceptance requires the selected leader. External players respond for themselves. Turning a recipient off and on preserves a pending invitation. Only a confirmed return followed by a new absence allows another invitation. **Остановить контроль** ends observation without closing Player.
 
 In manual mode the GPO destination is a shared reminder. Server entry, invitations and acceptance happen in the game. Confirm who arrived and joined on the cards. The assistant sorts the outstanding invitations. The server code stays in memory until cleared or Orbit exits. Other programs can read copied values. WebView2 may retain invitation URLs in browser history.
 
 Optional background savings protect the leader and foreground window. Minimize GPO windows yourself. After a world transfer, confirm the new arrivals and use **Экономия в игре** if needed. The isolated suite checks synthetic five-window counters and queue decisions. It does not measure live GPO CPU, RAM or FPS.
+
+AFK reminders are opt-in per verified group window. The 15-minute timer only prompts you to check the game. It does not generate input or prevent disconnection. Recovery requires two reliable observations, no running Player and an explicit single-profile action for an ordinary game. Private and GPO routes cannot be replayed automatically.

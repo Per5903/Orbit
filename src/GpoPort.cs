@@ -43,19 +43,36 @@ partial class Orbit {
         }
         internal sealed class Answer {
             internal readonly Result ResultCode;
-            internal readonly string Server;
-            internal Answer(Result result,string server=null){ResultCode=result;Server=server;}
+            internal readonly string Server,FailureHint;
+            internal Answer(Result result,string server=null,string failureHint=null){
+                ResultCode=result;Server=server;FailureHint=failureHint;
+            }
         }
         internal static bool ValidPeer(Op op,int slot,int peer,int total){
-            if(total<2||total>5||slot<0||slot>=total)return false;
+            if(op==Op.NickMembership||op==Op.NickInvite)return total>=1&&total<=Orbit.GroupLimit&&slot==0&&peer==-1;
+            if(total<2||total>Orbit.GroupLimit||slot<0||slot>=total)return false;
             if(op==Op.Invite)return slot==0&&peer>0&&peer<total;
             if(op==Op.Accept||op==Op.OutsideParty)return slot!=0&&peer==0;
             if(op==Op.Membership)return peer>=0&&peer<total&&peer!=slot&&(peer==0||slot==0);
             return peer==-1;
         }
+        bool ValidStep(GpoFlow.Step step,bool execute){
+            if(step==null||windows==null||!ValidPeer(step.Kind,step.Slot,step.Peer,windows.Length))return false;
+            if(windows[0]==null||windows[step.Slot]==null||step.Peer>=0&&windows[step.Peer]==null)return false;
+            bool named=step.Kind==Op.NickMembership||step.Kind==Op.NickInvite;
+            if(!named&&step.Recipient!=null)return false;
+            if(!named&&step.Kind!=Op.Invite)return true;
+            string recipient=named?step.Recipient:windows[step.Peer].Nick;
+            return (!execute||step.Writes)&&!String.IsNullOrWhiteSpace(step.Server)&&
+                !String.IsNullOrWhiteSpace(target)&&InviteNick(windows[0].Nick)&&
+                InviteNick(recipient)&&!String.Equals(recipient,windows[0].Nick,StringComparison.OrdinalIgnoreCase);
+        }
         static readonly Answer denied=new Answer(Result.Unsafe);
+        static readonly Answer invalidCode=new Answer(Result.Unsafe,null,"Неверный код приватного сервера. Проверьте код в GPO.");
+        static readonly Answer unavailableWorld=new Answer(Result.Unsafe,null,"Выбранный мир недоступен. Проверьте выбор мира в GPO.");
+        static readonly Answer differentServer=new Answer(Result.Unsafe,null,"ID сервера отличается от подтверждённого. Сверьте сервер с лидером.");
         internal Answer Perform(GpoFlow.Step step,bool execute){
-            if(Isolated||cancel.IsCancellationRequested||!ValidPeer(step.Kind,step.Slot,step.Peer,windows.Length))return denied;
+            if(Isolated||cancel.IsCancellationRequested||!ValidStep(step,execute))return denied;
             var w=windows[step.Slot];
             using(var lease=Process.GetProcessById(w.Pid)){
                 if(!w.Same()||LoadMeter.Key(lease)!=w.Native)return denied;
@@ -79,11 +96,44 @@ partial class Orbit {
         }
 
         internal delegate Result InspectRoom(int slot,out string room,params string[] required);
+        // A missing or unreadable ID is never evidence of a different server.
+        Answer ServerIssue(string expected,string observed){
+            if(String.IsNullOrWhiteSpace(observed)||expected!=null&&String.IsNullOrWhiteSpace(expected)||
+                cancel.IsCancellationRequested||!fresh())return denied;
+            return expected==null||expected==observed?null:differentServer;
+        }
+        Answer PeerIssue(GpoFlow.Step step,InspectRoom read){
+            if(step.Peer<0)return null;
+            string room;
+            if(read(step.Peer,out room,GpoMenu.Player(windows[step.Peer].Nick),target)!=Result.Ready)return denied;
+            return ServerIssue(step.Server,room);
+        }
+        // Only look for exact, known text controls in the relevant panel after
+        // Join. Missing controls and ambiguous panels cannot establish a cause.
+        static Result RefusalLabel(Func<string[],string[],Result> see,string[] scope,params string[] names){
+            var result=see(scope,none);
+            if(result!=Result.Ready)return result;
+            foreach(var name in names){
+                result=see(scope,new[]{name});
+                if(result!=Result.Missing)return result;
+            }
+            return Result.Missing;
+        }
+        Answer JoinIssue(Func<string[],string[],Result> see){
+            var code=RefusalLabel(see,privatePanel,"Invalid Server Code","Invalid Private Server Code",
+                "Incorrect Server Code","Invalid Code");
+            if(code!=Result.Ready&&code!=Result.Missing)return denied;
+            var world=RefusalLabel(see,choice,target+" is unavailable",target+" is locked",
+                "Destination unavailable","World unavailable");
+            if(world!=Result.Ready&&world!=Result.Missing||cancel.IsCancellationRequested||!fresh())return denied;
+            if(code==Result.Ready)return world==Result.Ready?denied:invalidCode;
+            return world==Result.Ready?unavailableWorld:null;
+        }
         // Keep the lookup and decision logic identical in the isolated lab.
         // Only WithLease provides production callbacks to this code.
         internal Answer Route(GpoFlow.Step step,bool execute,
                 Func<string[],string[],string[],Func<string>,bool,Result> probe,InspectRoom read){
-            if(cancel.IsCancellationRequested||!fresh()||!ValidPeer(step.Kind,step.Slot,step.Peer,windows.Length))return denied;
+            if(cancel.IsCancellationRequested||!ValidStep(step,execute)||!fresh())return denied;
             var w=windows[step.Slot];
             string self="@"+w.Nick,player=GpoMenu.Player(w.Nick);
             string leader="Leader: @"+windows[0].Nick;
@@ -92,6 +142,7 @@ partial class Orbit {
             Func<string[],string[],Result> see=(scope,labels)=>probe(scope,labels,none,null,false);
             string id;
             Result state;
+            Answer issue;
             switch(step.Kind){
                 case Op.Menu:
                     return new Answer(probe(GpoMenu.Panels,new[]{player},GpoMenu.Buttons,null,false));
@@ -111,28 +162,58 @@ partial class Orbit {
                     state=see(worlds,new[]{player,target});
                     if(state==Result.Ready)return new Answer(Result.Ready);
                     if(state!=Result.Missing)return new Answer(state);
-                    return new Answer(actOn(choice,none,new[]{target}));
+                    return JoinIssue(see)??new Answer(actOn(choice,none,new[]{target}));
                 case Op.PickServer:
                     if(String.IsNullOrEmpty(step.Server)||step.Slot==0)return denied;
                     state=read(step.Slot,out id);
-                    if(state==Result.Ready)return id==step.Server?new Answer(Result.Ready):denied;
+                    if(state==Result.Ready){
+                        string confirmed;
+                        if(read(step.Slot,out confirmed,player,target)!=Result.Ready||confirmed!=id)return denied;
+                        return ServerIssue(step.Server,id)??new Answer(Result.Ready);
+                    }
                     if(state!=Result.Missing)return new Answer(state);
-                    return new Answer(actOn(new[]{"Select Server","Server Selection"},none,new[]{"Join "+step.Server}));
+                    return JoinIssue(see)??new Answer(actOn(new[]{"Select Server","Server Selection"},none,new[]{"Join "+step.Server}));
                 case Op.World:
                     state=read(step.Slot,out id,player,target);
-                    return new Answer(state,id);
+                    if(state==Result.Ready)return ServerIssue(step.Server,id)??new Answer(state,id);
+                    if(state!=Result.Missing)return new Answer(state);
+                    return JoinIssue(see)??new Answer(state);
             }
             // Even when a confirmation arrives late, never operate on a different
             // server. Verify both ends immediately before dispatch.
             if(String.IsNullOrEmpty(step.Server))return denied;
             state=read(step.Slot,out id,player,target);
-            if(state!=Result.Ready)return new Answer(state);
-            if(id!=step.Server)return denied;
-            if(step.Peer>=0){
-                var peer=windows[step.Peer];
-                state=read(step.Peer,out id,GpoMenu.Player(peer.Nick),target);
-                if(state!=Result.Ready)return new Answer(state);
-                if(id!=step.Server)return denied;
+            // A missing server label must never look like a missing party member.
+            if(state!=Result.Ready)return step.Peer>=0||step.Kind==Op.NickMembership||step.Kind==Op.NickInvite
+                ?denied:new Answer(state);
+            issue=ServerIssue(step.Server,id)??PeerIssue(step,read);
+            if(issue!=null)return issue;
+            if(step.Kind==Op.NickMembership||step.Kind==Op.NickInvite||step.Kind==Op.Invite){
+                string nick=step.Kind==Op.Invite?other:"@"+step.Recipient;
+                if(see(members,new[]{leader})!=Result.Ready)return denied;
+                state=see(members,step.Kind==Op.NickMembership?new[]{leader,nick}:new[]{nick});
+                if(state==Result.Ready)return step.Kind==Op.NickMembership?new Answer(Result.Ready):denied;
+                if(state!=Result.Missing||see(members,new[]{leader})!=Result.Ready)return denied;
+                if(step.Kind==Op.NickMembership){
+                    if(read(step.Slot,out id,player,target)!=Result.Ready)return denied;
+                    return ServerIssue(step.Server,id)??new Answer(Result.Missing);
+                }
+
+                // Both invitation paths must reject a stale button next to an
+                // outgoing status, whether it appears as text or as an action.
+                string[] pending={"Invited "+nick,"Pending "+nick};
+                foreach(var panel in new[]{party,members}){
+                    foreach(var label in pending)if(see(panel,new[]{label})!=Result.Missing)return denied;
+                    if(probe(panel,none,pending,null,false)!=Result.Missing)return denied;
+                }
+                if(execute){
+                    if(see(members,new[]{nick})!=Result.Missing||see(members,new[]{leader})!=Result.Ready||
+                        read(step.Slot,out id,player,target)!=Result.Ready)return denied;
+                    issue=ServerIssue(step.Server,id)??PeerIssue(step,read);
+                    if(issue!=null)return issue;
+                }
+                if(cancel.IsCancellationRequested||!fresh())return denied;
+                return new Answer(actOn(party,none,new[]{"Invite "+nick,"Invite "+nick+" to Party"}));
             }
             switch(step.Kind){
                 case Op.OpenParty:
@@ -146,13 +227,6 @@ partial class Orbit {
                     return new Answer(actOn(party,none,new[]{"Create Party"}));
                 case Op.LeaderParty:
                     return new Answer(see(members,new[]{leader}));
-                case Op.Invite:
-                    // Never invite a whole server, match a display name, use a
-                    // search box, or reuse an invitation addressed to another user.
-                    if(see(members,new[]{leader})!=Result.Ready)return denied;
-                    state=see(members,new[]{other});
-                    if(state!=Result.Missing)return denied;
-                    return new Answer(actOn(party,none,new[]{"Invite "+other,"Invite "+other+" to Party"}));
                 case Op.OutsideParty:
                     if(execute||see(members,none)!=Result.Missing||
                        see(new[]{"Party Invitation","Party Invite"},none)!=Result.Missing)return denied;

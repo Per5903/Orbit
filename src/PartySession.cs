@@ -13,7 +13,7 @@ internal sealed class PartySession : IDisposable {
     int issued;
     PartySession(int total){size=total;}
     public static PartySession Open(int total){
-        if(total<2||total>5||Orbit.Isolated)throw new InvalidOperationException("Нужны 2–5 профилей и обычный режим.");
+        if(total<2||total>Orbit.GroupLimit||Orbit.Isolated)throw new InvalidOperationException("Нужны 2–"+Orbit.GroupLimit+" профилей и обычный режим.");
         var session=new PartySession(total);
         try{
             session.Enable();
@@ -22,7 +22,7 @@ internal sealed class PartySession : IDisposable {
         }catch{session.Dispose();throw;}
     }
     internal static bool Matches(bool complete,int background,int index,int total,string[] expected,string[] current){
-        return complete&&background==0&&total>=2&&total<=5&&index>=0&&index<total&&
+        return complete&&background==0&&total>=2&&total<=Orbit.GroupLimit&&index>=0&&index<total&&
             expected!=null&&expected.Length==index&&current!=null&&current.Length==index&&
             expected.All(LaunchFlight.Strong)&&expected.Distinct().Count()==index&&
             new HashSet<string>(expected).SetEquals(current);

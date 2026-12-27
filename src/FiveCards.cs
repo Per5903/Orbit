@@ -39,15 +39,34 @@ partial class Orbit {
         space.Children.Add(number);
         return space;
     }
-    Border FiveEmptySlot(int slot,bool available){
+    // A three-column row has enough room to put the portrait beside the
+    // measurements, leaving the full card width for all action buttons.
+    static DockPanel FiveSummary(Grid portrait,FrameworkElement details){
         var body=new DockPanel();
-        Put(body,FivePortrait(slot,null),Dock.Top);
+        Put(body,portrait,Dock.Top);
+        body.Children.Add(details);
+        body.SizeChanged+=delegate(object sender,SizeChangedEventArgs e){
+            if(!e.WidthChanged)return;
+            bool side=e.NewSize.Width>=207;
+            if(side==(DockPanel.GetDock(portrait)==Dock.Left))return;
+            DockPanel.SetDock(portrait,side?Dock.Left:Dock.Top);
+            portrait.Width=side?92:Double.NaN;
+            portrait.Height=side?96:Double.NaN;
+            portrait.Margin=new Thickness(0,0,side?6:0,0);
+            body.MinHeight=side?108:0;
+        };
+        return body;
+    }
+    Border FiveEmptySlot(int slot,bool available){
+        var body=new StackPanel();
         var addButton=LabelButton("\uE710","Добавить",()=>AddFive(this),"#403361","#E3D8FF");
         addButton.Padding=new Thickness(3,6,3,6);
+        addButton.ToolTip="Добавить профиль на место "+(slot+1);
         if(!available)addButton.Visibility=Visibility.Hidden;
-        Put(body,addButton,Dock.Bottom);
         var free=FiveCentered("Свободно",14,"#979BB0");
-        free.Margin=new Thickness(0,10,0,10);body.Children.Add(free);
+        free.Margin=new Thickness(0,10,0,10);
+        body.Children.Add(FiveSummary(FivePortrait(slot,null),free));
+        body.Children.Add(addButton);
         return Framed(body,available?"#1D1B2B":"#14151E",8,15,available?"#4E436B":"#292B38");
     }
     Border FiveProfileCard(int slot,Profile p,Journey run,bool canChange){
@@ -61,22 +80,24 @@ partial class Orbit {
             remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;
             remove.Margin=new Thickness(0,4,4,0);portrait.Children.Add(remove);
         }
-        content.Children.Add(portrait);
+        var details=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        content.Children.Add(FiveSummary(portrait,details));
         var titleLine=FiveCentered("@"+p.Name,15,White);
         titleLine.ToolTip=titleLine.Text;
-        Gap(content,titleLine,9,3);
+        Gap(details,titleLine,9,3);
         tile.State=T("",12,Muted,true);
         tile.Indicator=Box(null,Muted,0,4);tile.Indicator.Width=tile.Indicator.Height=6;
-        var state=Row(tile.Indicator,tile.State);state.HorizontalAlignment=HorizontalAlignment.Center;
+        var state=new DockPanel{HorizontalAlignment=HorizontalAlignment.Center};
+        Put(state,tile.Indicator,Dock.Left);state.Children.Add(tile.State);
         tile.State.Margin=new Thickness(5,0,0,0);
-        content.Children.Add(state);
+        details.Children.Add(state);
 
         var stats=new UniformGrid{Columns=2,Rows=1};
         tile.Cpu=FiveCentered("—",13,White);tile.Memory=FiveCentered("—",13,White);
         stats.Children.Add(Col(FiveCentered("CPU",11,Muted),tile.Cpu));
         stats.Children.Add(Col(FiveCentered("ОЗУ",11,Muted),tile.Memory));
         var line=new Border{Child=stats,BorderThickness=new Thickness(0,1,0,0),BorderBrush=B("#343641"),Padding=new Thickness(0,7,0,0)};
-        Gap(content,line,10,9);
+        Gap(details,line,10,9);
 
         string key=LinkedKey(p);
         Button action=null;
@@ -141,9 +162,12 @@ partial class Orbit {
             tile.Indicator.Background=B(color);
             tile.Frame.BorderBrush=B(lost?"#86434F":active?"#9B7DF4":front?"#54C5AA":online?"#2D615B":"#2D303D");
             tile.Frame.Background=B(lost?"#2A1D29":active?"#29213F":online?"#152625":PanelBg);
-            tile.State.ToolTip=unavailable?UnavailableNotice(run.Place):key==null?text:text+"  ·  PID "+seen[key];
+            SiteGame timed;
+            string timing=key!=null&&goodSnapshot&&gameLinks.TryGetValue(key,out timed)&&timed.NativeIdentity==key&&timed.Timing!=null?
+                "\n"+timed.Timing.Describe():"";
+            tile.State.ToolTip=unavailable?UnavailableNotice(run.Place):key==null?text:text+"  ·  PID "+seen[key]+timing;
         }
-        sub.Text="Выбрано   "+fiveTiles.Count+" / 5      ·      Открыто окон   "+opened+
+        sub.Text="Выбрано   "+fiveTiles.Count+" / "+GroupLimit+"      ·      Открыто окон   "+opened+
             (partyRoute==PartyRoute.Gpo?"      ·      Отметки входа   "+gpoGroup.Arrived+
                 (gpoGroup.Target==GpoTarget.TradeHub?"":"      ·      В пати   "+gpoGroup.PartyCount):"      ·      В игре   "+connected);
     }

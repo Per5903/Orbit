@@ -91,7 +91,7 @@ partial class Orbit {
         try{using(var p=Process.GetCurrentProcess())return p.StartTime.ToUniversalTime().Ticks;}catch{return 0;}
     }
     readonly ManagedPlayers managed=new ManagedPlayers(OwnStart());
-    bool MayManage(string key){return !Isolated&&!testingMode&&managed.CanChange(key,data.ManageOwnLaunch)&&seen.ContainsKey(key);}
+    bool MayManage(string key){return !Isolated&&!testingMode&&goodSnapshot&&managed.CanChange(key,data.ManageOwnLaunch)&&seen.ContainsKey(key);}
     bool MayManage(Process p,string key){
         if(!MayManage(key)||p==null)return false;
         try{

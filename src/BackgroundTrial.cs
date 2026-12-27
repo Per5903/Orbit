@@ -12,7 +12,7 @@ using System.Runtime.InteropServices;
 partial class Orbit {
     // Compares a single background window. The other window stays on its original settings.
     sealed class BackgroundTrial {
-        public string Key,All;
+        public string Key,All,Scene;
         public int Pid,Phase;
         public IntPtr Handle;
         public Placement Placement;
@@ -35,35 +35,64 @@ partial class Orbit {
     }
     BackgroundTrial comparison;
     Button compareButton;
-    string lastComparison="",comparisonSummary="";
+    string lastComparison="",lastComparisonCsv="",comparisonSummary="";
     static bool TrialCount(int count){return count==1||count==2;}
+    static bool TrialGameReady(string key,string actual,string label,string owner,string place,string previous,
+                               bool confirmed,bool world,double age,double sinceCheck){
+        return LaunchFlight.Strong(key)&&actual==key&&!String.IsNullOrEmpty(owner)&&label==owner&&
+            !String.IsNullOrEmpty(place)&&(previous==null||place==previous)&&confirmed&&
+            (place!=GpoPlace||world)&&age>=15&&sinceCheck>=0&&sinceCheck<=5;
+    }
+    // A window title or a manually attached label is not connection evidence.
+    // Keep this fingerprint only in memory through the confirmation and trial.
+    string TrialScene(){
+        if(!goodSnapshot||playerDialogOpen||LobbyBusy||!TrialCount(seen.Count))return null;
+        double now=elapsed.Elapsed.TotalSeconds;
+        string place=null,priorOwner=null;
+        var scene=new StringBuilder();
+        foreach(var key in seen.Keys.OrderBy(x=>x,StringComparer.Ordinal)){
+            string owner;SiteGame game;
+            if(!labels.TryGetValue(key,out owner)||!gameLinks.TryGetValue(key,out game)||
+                owner==priorOwner||game.Since<0||
+                !TrialGameReady(key,game.NativeIdentity,owner,game.Owner,game.Place,place,
+                    game.Evidence.ConfirmedForStatistics&&ConnectionIssue(game)=="",
+                    game.Place==GpoPlace&&gpoGroup.Bound(owner,key)&&gpoGroup.OnServer(owner),
+                    now-game.Since,now-game.Checked))return null;
+            place=game.Place;priorOwner=owner;
+            scene.Append(key).Append('/').Append(owner).Append('/').Append(game.Since.ToString("R",CultureInfo.InvariantCulture)).Append('|');
+        }
+        return scene.Append(place).ToString();
+    }
     void OfferTrial(){
         if(comparison!=null){StopComparison("Сравнение остановлено.");return;}
         if(testingMode||Isolated)return;
         var selected=seen.Keys.ToArray();
         if(!TrialCount(selected.Length)||selected.Any(k=>!MayManage(k))){Warn("Для сравнения нужен доступ к одному или двум окнам. Нажмите на замок в карточке нужного Player.");return;}
-        if(!Confirm("Orbit сравнит открытое окно, свёрнутое и экономию в фоне. Замер займёт около 100 секунд. Окно свернётся на минуту, затем вернётся. Не переключайтесь в него во время замера. Начать?"))return;
-        StartComparison(selected);
+        string scene=TrialScene();
+        if(scene==null){Warn("Для сравнения нужна подтверждённая игра из Orbit во всех окнах. Дождитесь загрузки одной карты. Для ручного замера откройте «Тест игры».");return;}
+        if(!Confirm("Проверьте, что во всех окнах загружена одна игра. Orbit сравнит открытое окно, свёрнутое и экономию в фоне. Замер займёт около 100 секунд. Окно свернётся на минуту, затем вернётся. Не переключайтесь в него во время замера. Начать?"))return;
+        StartComparison(selected,scene);
     }
-    void StartComparison(string[] selected=null){
+    void StartComparison(string[] selected,string scene){
         if(testingMode||Isolated||closedApp||comparison!=null)return;
         UpdatePlayers();
         if(TestBusy||sampling!=null||!TrialCount(seen.Count)||restorePending||(singleFocus&&seen.Count>1)){
             notice.Text="Для сравнения оставьте открытым Player и закройте сайты Orbit. Для двух окон отключите автосворачивание.";return;
         }
-        if(selected!=null&&!ExactWindows(selected,seen.Keys.ToArray())){
-            notice.Text="Состав окон изменился. Запустите сравнение заново.";return;
+        if(scene==null||TrialScene()!=scene||!ExactWindows(selected,seen.Keys.ToArray())){
+            notice.Text="Состав окон или подключение к игре изменились. Запустите сравнение заново.";return;
         }
         using(var batch=Players.Capture()){
             var wins=batch.Windows;
-            if(!TrialCount(wins.Length)||wins.Length!=seen.Count||!batch.Complete||wins.Any(p=>PlayerDialog(p)||LoadMeter.IsIconic(p.MainWindowHandle)||!seen.ContainsKey(WindowKey(p)))){
+            if(!TrialCount(wins.Length)||wins.Length!=seen.Count||!batch.Complete||batch.WithoutWindow.Length!=0||
+                wins.Any(p=>PlayerDialog(p)||LoadMeter.IsIconic(p.MainWindowHandle)||!seen.ContainsKey(WindowKey(p)))){
                 notice.Text="Откройте окно Player без диалога и не сворачивайте его до начала замера.";return;
             }
             if(wins.Any(p=>!MayManage(p,WindowKey(p)))){
                 notice.Text="Сравнение доступно для окон с разрешённым управлением.";return;
             }
             int front=LoadMeter.ForegroundPid(LoadMeter.GetForegroundWindow());
-            var target=wins.Where(p=>p.Id!=front&&WindowKey(p)!=primaryKey).OrderByDescending(p=>p.StartTime).FirstOrDefault();
+            var target=wins.Where(p=>p.Id!=front&&WindowKey(p)!=primaryKey&&WindowKey(p)!=partyState.Leader).OrderByDescending(p=>p.StartTime).FirstOrDefault();
             var initial=new Placement{length=Marshal.SizeOf(typeof(Placement))};
             if(target==null||!GetWindowPlacement(target.MainWindowHandle,ref initial)||(initial.show!=1&&initial.show!=3)){
                 notice.Text="Нет подходящего фонового окна для сравнения.";return;
@@ -71,8 +100,8 @@ partial class Orbit {
             if(!meter.Restore()){restorePending=true;notice.Text="Дождитесь восстановления настроек Player.";return;}
             double time=elapsed.Elapsed.TotalSeconds;
             comparison=new BackgroundTrial{Key=WindowKey(target),Pid=target.Id,Handle=target.MainWindowHandle,Placement=initial,
-                All=String.Join(",",wins.Select(WindowKey)),Start=time,Since=time,LastStamp=meter.SampleStamp};
-            lastComparison="";comparisonSummary="";
+                All=String.Join(",",wins.Select(WindowKey)),Scene=scene,Start=time,Since=time,LastStamp=meter.SampleStamp};
+            lastComparison=lastComparisonCsv=comparisonSummary="";
             Log("Начато сравнение сворачивания и мягкого режима.");
         }
         Draw();UpdatePlayers();
@@ -107,8 +136,11 @@ partial class Orbit {
                 bool complete=final&&CompleteTrial(run.Points);
                 string dir=Storage.Root;Directory.CreateDirectory(dir);
                 string file=System.IO.Path.Combine(dir,"Background-"+(complete?"":"partial-")+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".csv");
-                File.WriteAllText(file,TrialCsv(run.Points,complete),new UTF8Encoding(true));
-                lastComparison=file;
+                var csv=TrialCsv(run.Points,complete);
+                using(var stream=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                using(var writer=new StreamWriter(stream,new UTF8Encoding(true)))writer.Write(csv);
+                lastComparison=System.IO.Path.GetFileName(file);
+                lastComparisonCsv=csv;
                 if(complete){
                     comparisonSummary=TrialReport(run.Points);
                     reason="Сравнение завершено. Итог и CSV доступны в «Окна Player».";
@@ -163,7 +195,10 @@ partial class Orbit {
             if(wins.Any(p=>!MayManage(p,WindowKey(p)))){
                 StopComparison("Сравнение остановлено. Для одного из окон нет разрешения.");return;
             }
-            if(!batch.Complete||target==null||target.MainWindowHandle!=run.Handle||String.Join(",",wins.Select(WindowKey))!=run.All||
+            if(run.Scene==null||TrialScene()!=run.Scene){
+                StopComparison("Сравнение остановлено. Игра или подключение больше не подтверждены.");return;
+            }
+            if(!batch.Complete||batch.WithoutWindow.Length!=0||target==null||target.MainWindowHandle!=run.Handle||String.Join(",",wins.Select(WindowKey))!=run.All||
                pausedByUser||playerDialogOpen||sessions.Count!=0||busy||LaunchBusy||queueRunning||sampling!=null||restorePending||
                (run.Phase<4&&LoadMeter.ForegroundPid(LoadMeter.GetForegroundWindow())==run.Pid)||
                wins.Any(p=>p.Id!=run.Pid&&LoadMeter.IsIconic(p.MainWindowHandle))||t-run.Since>28){
@@ -225,8 +260,9 @@ partial class Orbit {
         }catch{StopComparison("Остановлено из-за недоступного счётчика.");}
     }
     void SaveTrialCopy(){
-        if(!File.Exists(lastComparison)){Warn("Повторите сравнение.");return;}
-        var dialog=new Microsoft.Win32.SaveFileDialog{Title="Сохранить сравнение",Filter="CSV (*.csv)|*.csv",FileName=System.IO.Path.GetFileName(lastComparison)};
-        if(dialog.ShowDialog(this)==true&&!String.Equals(dialog.FileName,lastComparison,StringComparison.OrdinalIgnoreCase))File.Copy(lastComparison,dialog.FileName,true);
+        // Export the numeric result we generated, never the contents of a file
+        // another application may have replaced or edited since the trial.
+        if(lastComparison==""||lastComparisonCsv==""){Warn("Повторите сравнение.");return;}
+        ExportNumericCsv("Сохранить сравнение",lastComparison,lastComparisonCsv);
     }
 }

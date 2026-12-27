@@ -56,7 +56,7 @@ internal sealed class LaunchFlight {
 }
 
 internal sealed class LaunchBudget {
-    class Entry {public double Time;public long Free,Commit;}
+    class Entry {public double Time,Cpu;public long Free,Commit;}
     readonly Queue<Entry> recent=new Queue<Entry>();
     double until=-1;long baseFree,baseCommit;
     long fall,rise;
@@ -65,12 +65,12 @@ internal sealed class LaunchBudget {
     public int Count {get;private set;}
     public bool Watching {get{return until>=0;}}
     public void Break(){recent.Clear();until=-1;}
-    public void Track(double now,long available,long? commit){
+    public void Track(double now,long available,long? commit,double cpu=-1){
         if(available<0||!commit.HasValue||commit.Value<0){Break();return;}
         if(recent.Count>0&&(now-recent.Last().Time>6||now<recent.Last().Time))Break();
         if(recent.Count>0&&now-recent.Last().Time<1.4)return;
         while(recent.Count>0&&now-recent.Peek().Time>10.2)recent.Dequeue();
-        recent.Enqueue(new Entry{Time=now,Free=available,Commit=commit.Value});
+        recent.Enqueue(new Entry{Time=now,Free=available,Commit=commit.Value,Cpu=cpu});
         if(Watching){
             fall=Math.Max(fall,baseFree-available);rise=Math.Max(rise,baseCommit-commit.Value);
             if(now>=until)Finish();
@@ -92,6 +92,17 @@ internal sealed class LaunchBudget {
             WorstRam=Math.Max(WorstRam,fall);WorstCommit=Math.Max(WorstCommit,rise);Count++;
         }
         until=-1;
+    }
+    // Use the same three distinct readings as the launch gate. This is
+    // system-wide pressure, not an estimate of the next Player's cost.
+    public string WaitSummary(string reason,double now){
+        if(recent.Count<3)return reason;
+        var last=recent.Skip(recent.Count-3).ToArray();
+        double age=now-last[2].Time;
+        if(!(age>=0&&age<=5)||last.Any(x=>!(x.Cpu>=0&&x.Cpu<=100)))return reason;
+        return reason+"\nЗа 3 замера   ·   пик CPU ПК "+last.Max(x=>x.Cpu).ToString("0")+
+            "%   ·   свободно ОЗУ от "+(last.Min(x=>x.Free)/1024.0).ToString("0.0")+
+            " ГиБ   ·   запас выделений Windows от "+(last.Min(x=>x.Commit)/1024.0).ToString("0.0")+" ГиБ";
     }
     public string Hold(int reserveGiB,double now){
         if(recent.Count<3||now-recent.Last().Time>5)return "Ждём 3 свежих замера памяти";
@@ -149,7 +160,7 @@ partial class Orbit {
         if(launchStamp!=meter.SampleStamp){
             launchStamp=meter.SampleStamp;
             if(meter.SystemFresh&&goodSnapshot){
-                launches.Track(snapshotAt,meter.FreeMB,meter.CommitRoomMB);
+                launches.Track(snapshotAt,meter.FreeMB,meter.CommitRoomMB,meter.Cpu);
                 int threshold=Math.Min(70,data.CpuLimit-1);
                 stableLaunchSamples=meter.PlayerCpuReady&&meter.Cpu<=threshold&&!meter.Pool.Alert?stableLaunchSamples+1:0;
             }else {stableLaunchSamples=0;launches.Break();}
@@ -217,6 +228,14 @@ partial class Orbit {
     }
     bool JourneyHold {get{return webLife.Draining>0||LaunchBusy;}}
     Journey waitingForNext;
+    string resourceWaitStop="";
+    string QueueWaitMessage(string reason){
+        return goodSnapshot&&meter.SystemFresh?launches.WaitSummary(reason,elapsed.Elapsed.TotalSeconds):reason;
+    }
+    void StopResourceWait(Journey run,string reason,bool reveal){
+        resourceWaitStop=QueueWaitMessage(reason+". Для повторной проверки нажмите «Продолжить».");
+        StopDirect(run,"resource-wait",resourceWaitStop,reveal);
+    }
     async void ContinueWhenReady(Journey run){
         if(waitingForNext==run)return;
         waitingForNext=run;
@@ -242,10 +261,11 @@ partial class Orbit {
                 if(why==""&&!JourneyHold){
                     ContinueJourney();return;
                 }
-                notice.Text=why!=""?why:"Ждём завершения запуска Player";
+                string reason=why!=""?why:"Ждём завершения запуска Player";
+                notice.Text=run.Fast&&why!=""?QueueWaitMessage(reason):reason;
                 double age=elapsed.Elapsed.TotalSeconds-start;
                 if(flight.Unclear||webLife.TimedOut(WebLifetime.Now)&&(!run.Fast||age>45)||age>=(run.Fast?180:15)){
-                    if(run.Fast)StopDirect(run,"resource-wait",notice.Text+". Для повторной проверки нажмите «Продолжить».",false);
+                    if(run.Fast)StopResourceWait(run,reason,false);
                     else notice.Text+=". Продолжите вручную кнопкой «Открыть шаг».";
                     return;
                 }

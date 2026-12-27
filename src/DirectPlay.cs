@@ -86,7 +86,7 @@ partial class Orbit {
         if(testingMode||!run.Fast)return;
         int index=run.Index,epoch=pauseEpoch;
         double start=elapsed.Elapsed.TotalSeconds,pressed=-1;
-        string control="wait";
+        string control="wait",waitingReason="";
         try{
             while(StillCurrent(run,b,index,epoch)){
                 await Task.Delay(600);
@@ -118,13 +118,18 @@ partial class Orbit {
                         if(t-pressed>=20){StopDirect(run,"no-request",prefix+"Roblox не передал игру. Проверьте страницу.",true);return;}
                         continue;
                     }
-                    if(t-start>=150){StopDirect(run,"timeout",prefix+"Запуск приостановлен. Проверьте нагрузку и страницу игры.",true);return;}
+                    if(t-start>=150){
+                        if(queuePhase=="load"&&waitingReason!="")StopResourceWait(run,prefix+waitingReason,true);
+                        else StopDirect(run,"timeout",prefix+"Запуск приостановлен. Проверьте нагрузку и страницу игры.",true);
+                        return;
+                    }
                     if(!b.PageReady){queuePhase="site";continue;}
                     string wait=HoldLaunch(sessions.Count,false,index>0);
                     if(wait==""&&meter.Cpu>Math.Min(80,data.CpuLimit-4))wait="Ждём запаса CPU для запуска Player";
                     if(wait!=""){
-                        queuePhase="load";notice.Text=prefix+wait;continue;
+                        waitingReason=wait;queuePhase="load";notice.Text=QueueWaitMessage(prefix+wait);continue;
                     }
+                    waitingReason="";
                     if(control!="ready"){
                         control=await b.PlayControl(false);
                         if(!StillCurrent(run,b,index,epoch))return;

@@ -106,9 +106,28 @@ partial class Orbit {
         }
         return b.ToString();
     }
+    static bool CsvDestination(string path){
+        if(String.IsNullOrWhiteSpace(path))return false;
+        try{
+            return String.Equals(System.IO.Path.GetExtension(path),".csv",StringComparison.OrdinalIgnoreCase)&&
+                !String.IsNullOrWhiteSpace(System.IO.Path.GetFileNameWithoutExtension(path))&&
+                path.IndexOf(':',Math.Min(2,path.Length))<0;
+        }catch(ArgumentException){return false;}
+    }
+    void ExportNumericCsv(string title,string name,string csv){
+        var dlg=new Microsoft.Win32.SaveFileDialog{Title=title,Filter="CSV (*.csv)|*.csv",FileName=name,
+            DefaultExt=".csv",AddExtension=true,OverwritePrompt=true};
+        if(dlg.ShowDialog(this)!=true)return;
+        if(!CsvDestination(dlg.FileName)){Warn("Выберите файл с расширением .csv");return;}
+        if(File.Exists(dlg.FileName)&&(File.GetAttributes(dlg.FileName)&FileAttributes.ReparsePoint)!=0){
+            Warn("Выберите обычный файл CSV вместо ссылки.");return;
+        }
+        File.WriteAllText(dlg.FileName,csv,new UTF8Encoding(true));
+        notice.Text="Экспорт завершён. В таблице нет ников и данных входа.";
+    }
     void ExportRun(SavedRun saved){
-        var dlg=new Microsoft.Win32.SaveFileDialog{Title="Экспорт числовых данных",Filter="CSV (*.csv)|*.csv",FileName="Orbit-"+saved.Time.ToString("yyyy-MM-dd-HHmmss")+".csv",DefaultExt=".csv"};
-        if(dlg.ShowDialog(this)==true){File.WriteAllText(dlg.FileName,Csv(saved.Record),new UTF8Encoding(true));notice.Text="Экспорт завершён. В таблице нет ников и данных входа.";}
+        if(saved==null||saved.Record==null||!saved.Record.Valid()){Warn("Нельзя экспортировать повреждённый замер.");return;}
+        ExportNumericCsv("Экспорт числовых данных","Orbit-"+saved.Time.ToString("yyyy-MM-dd-HHmmss")+".csv",Csv(saved.Record));
     }
     static string Change(double v,string unit){return v.ToString("+0.00;-0.00;0.00")+" "+unit;}
     static string Difference(RunRecord a,RunRecord b){

@@ -10,7 +10,7 @@ partial class Orbit {
     }
     string PartyCaption(List<Profile> roster,Journey run){
         if(run!=null)return "Шаг "+(run.Index+1)+" из "+run.Steps.Count+"    ·    @"+run.Current.Account.Name;
-        if(roster.Count<2)return "Добавьте от двух до пяти своих карточек.";
+        if(roster.Count<2)return "Добавьте от двух до шести своих карточек.";
         if(partyRoute==PartyRoute.Gpo&&!gpoGroup.Active&&lobbyMode!=LobbyMode.Off)return LobbyTitle(lobbyMode)+"   ·   "+GpoTargetLabel()+"   ·   @"+roster[0].Name;
         if(partyRoute==PartyRoute.Gpo&&gpoGroup.Active)return "Лидер  @"+roster[0].Name+"    ·    "+GpoTargetLabel();
         if(seen.Count>0)return "Игра уже открыта. Новая группа не запустится.";
@@ -18,7 +18,7 @@ partial class Orbit {
         return RouteLabel(partyRoute)+"    ·    Лидер  @"+(partyRoute==PartyRoute.Leader?partyLeaderName:roster[0].Name);
     }
     FrameworkElement PartyButtons(List<Profile> roster,Journey run,bool editable,Button pick){
-        if(LobbyBusy)return Btn(watchingMain?"Остановить контроль":"Остановить автовход",StopLobby,"#492D3C","#FFC6CD");
+        if(LobbyBusy)return Btn(watchingNames?"Остановить контроль":"Остановить автовход",StopLobby,"#492D3C","#FFC6CD");
         if(run==null&&gpoGroup.Active)return Btn("Завершить группу",EndGpoGroup,"#393251","#E6DAFF");
         if(run!=null){
             var stop=Btn("Остановить",()=>EndJourney(false),"#492D3C","#FFC6CD");
@@ -73,10 +73,12 @@ partial class Orbit {
         Gap(cards,Wrapped(hint,12),9);
     }
     void PartyCodeButtons(StackPanel body){
-        lobbyLine=null;
+        lobbyLine=null;inviteLabels.Clear();
         if(LobbyBusy){
             lobbyLine=Wrapped(lobbyStatus==""?"Проверяем окна GPO…":lobbyStatus,13,"#CDC4FF");
-            Gap(body,lobbyLine,10);return;
+            Gap(body,lobbyLine,10);
+            if(watchingNames&&lobbyNames!=null)Gap(body,LiveInvitations(lobbyNames.Recipients),7);
+            return;
         }
         var add=Btn(HasPartyCode?"Изменить код":"Ввести код",EditPartyCode);
         var copy=Btn("Копировать",CopyPartyCode,"#403762","#E9E0FF");copy.IsEnabled=HasPartyCode;
@@ -100,7 +102,9 @@ partial class Orbit {
         if(tab==FiveTab)stop.Visibility=Visibility.Collapsed;
         body.Children.Add(Split(label,stop));
         bool unavailable=run.Stopped&&queuePhase==Browser.GameUnavailable;
-        Gap(body,Wrapped(unavailable?UnavailableNotice(run.Place):run.Stopped&&queuePhase!="gpo-unsupported"?"Остановлено. Проверьте сайт и игру перед продолжением.":run.Current.Help,13,"#C5BCD8"),8);
+        Gap(body,Wrapped(unavailable?UnavailableNotice(run.Place):
+            run.Stopped&&queuePhase=="resource-wait"?resourceWaitStop:
+            run.Stopped&&queuePhase!="gpo-unsupported"?"Остановлено. Проверьте сайт и игру перед продолжением.":run.Current.Help,13,"#C5BCD8"),8);
         if(!unavailable&&run.Route==PartyRoute.Gpo)Gap(body,Wrapped(lobbyMode==LobbyMode.Off?
             "Дождитесь загрузки всех меню. Затем выберите общее направление в каждом окне.":
             "После загрузки всех меню Orbit проверит окна и начнёт автовход. Оставьте Player развёрнутым.",12),7);

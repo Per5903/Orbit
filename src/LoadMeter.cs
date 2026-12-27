@@ -274,7 +274,7 @@ sealed class LoadMeter {
     public long? ExtraPrivateMB;
     string extraIdentity="";
     public string ExtrasText(){
-        if(String.IsNullOrEmpty(lastExtras))return "";
+        if(extraNames.Count==0)return "";
         return "Программы   "+ExtraCount+"   ·   CPU "+(ExtraCpuReady?ExtraCpu.ToString("0.0")+"%":"…")+
             "   ·   "+(ExtraPrivateMB.HasValue?"частная ОЗУ "+ExtraPrivateMB.Value+" МиБ":ExtraMemoryReady?"рабочий набор "+ExtraMB+" МиБ":"ОЗУ —");
     }
@@ -315,7 +315,23 @@ sealed class LoadMeter {
         }
     }
     readonly ProcessRates rates=new ProcessRates();
-    string lastExtras=null;
+    // Cache the user-supplied filter only. Processes, their identities and
+    // measurements are still resolved independently on each sampling pass.
+    internal sealed class ExtraNames {
+        string source;
+        HashSet<string> names;
+        internal string Single {get;private set;}
+        internal int Count {get{return names==null?0:names.Count;}}
+        internal bool Contains(string name){return names!=null&&names.Contains(name);}
+        internal bool Update(string input){
+            if(String.Equals(source,input,StringComparison.Ordinal))return false;
+            var parsed=String.IsNullOrWhiteSpace(input)?null:ParseNames(input);
+            names=parsed!=null&&parsed.Length>0?new HashSet<string>(parsed,StringComparer.OrdinalIgnoreCase):null;
+            Single=Count==1?parsed[0]:null;
+            source=input;return true;
+        }
+    }
+    readonly ExtraNames extraNames=new ExtraNames();
     public Dictionary<string,string> Details=new Dictionary<string,string>();
     public void SystemLoad(){
         // The quick launcher takes a separate 180 ms measurement before opening.
@@ -444,19 +460,17 @@ sealed class LoadMeter {
             var active=new HashSet<string>(observedKeys);
             foreach(string k in changed.Keys.Where(x=>!active.Contains(x)).ToArray())RestoreOne(k);
         }
-        if(sample||lastExtras!=extras){
-            bool same=lastExtras==extras;
-            lastExtras=extras;ExtraCpu=0;ExtraCount=0;ExtraPrivateMB=null;ExtraMemoryReady=ExtraCpuReady=false;
-            var names=ParseNames(extras);
-            if(names.Length>0){
+        bool extrasChanged=extraNames.Update(extras);
+        if(sample||extrasChanged){
+            ExtraCpu=0;ExtraCount=0;ExtraPrivateMB=null;ExtraMemoryReady=ExtraCpuReady=false;
+            if(extraNames.Count>0){
                 bool ok=true,privateKnown=true,cpuKnown=true;
                 var keys=new List<string>();
                 long personal=0;
-                var wanted=new HashSet<string>(names,StringComparer.OrdinalIgnoreCase);
                 try{
-                    foreach(var p in Orbit.Isolated?new[]{Process.GetCurrentProcess()}:names.Length==1?Process.GetProcessesByName(names[0]):Process.GetProcesses()){
+                    foreach(var p in Orbit.Isolated?new[]{Process.GetCurrentProcess()}:extraNames.Single!=null?Process.GetProcessesByName(extraNames.Single):Process.GetProcesses()){
                         using(p)try{
-                            if(!wanted.Contains(p.ProcessName)||p.SessionId!=Players.Session)continue;
+                            if(!extraNames.Contains(p.ProcessName)||p.SessionId!=Players.Session)continue;
                             string key=Key(p);
                             ExtraCount++;keys.Add(key);
                             ResourceRead.Bytes size;
@@ -471,7 +485,7 @@ sealed class LoadMeter {
                 string identity=String.Join(",",keys.OrderBy(x=>x));
                 ExtraMemoryReady=ok;
                 if(ok&&privateKnown)ExtraPrivateMB=personal/1048576;
-                ExtraCpuReady=ok&&same&&identity==extraIdentity&&cpuKnown&&ExtraCpu<=101&&SystemFresh;
+                ExtraCpuReady=ok&&!extrasChanged&&identity==extraIdentity&&cpuKnown&&ExtraCpu<=101&&SystemFresh;
                 extraIdentity=ok?identity:"?";
             }else extraIdentity="";
             ExtraMB=extraBytes/1048576;

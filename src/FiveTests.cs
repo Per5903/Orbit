@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 
 partial class Orbit {
     async Task FiveTests(){
@@ -80,6 +83,14 @@ partial class Orbit {
             data.QuickKeys.Clear();data.FiveKeys=null;
             Check(Roster(data).Count==0,"No arbitrary launch group from a large catalog");
             var list=data.Profiles.Take(5).ToList();
+            var sixth=data.Profiles[5];
+            var migrating=data.CopyProfiles();
+            migrating.QuickKeys=migrating.Profiles.Select(p=>p.Key).ToList();
+            Check(Roster(migrating).SequenceEqual(list),"A legacy quick list cannot opt a sixth profile into the party");
+            migrating.FiveKeys=new List<string>();
+            Check(!Roster(migrating).Any(),"An intentionally empty roster overrides all quick selections");
+            migrating.FiveKeys=list.AsEnumerable().Reverse().Select(p=>p.Key).ToList();
+            Check(Roster(migrating).SequenceEqual(list.AsEnumerable().Reverse()),"Keep the saved five profiles in their original leader order");
             var options=new Catalog{QuickPlace="1818"};
             Check(DefaultCardPlace(options,new Profile{Place=Bee})==Bee&&DefaultCardPlace(options,new Profile())=="1818"&&
                 DefaultCardPlace(new Catalog{QuickPlace="bad"},new Profile())==Bee,"Use the card's game before the inherited default, with a safe fallback");
@@ -103,7 +114,6 @@ partial class Orbit {
             data.Profiles=list.ToList();
             foreach(var item in list.Skip(2))WriteFive(WithFive(data,item.Name,out selected));
             Check(ReferenceEquals(selected,list.Last())&&Roster(data).SequenceEqual(list)&&Storage.Load().FiveKeys.Count==5,"Reuse existing accounts without changing website profile keys");
-            Check(FailsInput(()=>WithFive(data,"Sixth",out selected))&&data.Profiles.Count==5,"Five roster capacity");
             var saved=data.CopyProfiles();saved.FiveKeys.Add("missing");saved.FiveKeys.Insert(0,list[0].Key);
             Check(Roster(saved).SequenceEqual(list)&&data.FiveKeys.Count==5,"Stale and duplicate entries ignored");
             RemoveFive(list[2]);
@@ -122,11 +132,42 @@ partial class Orbit {
             trial.Ambiguous();Check(!CanBind(run,trial,"12-300"),"Ambiguous launch cannot acquire a label");
             Draw();notice.Text="Демонстрация интерфейса  ·  Пример с пятью карточками";
             await Task.Delay(150);ExampleShot("five.png");
+            Check(sub.Text.Contains("5 / 6")&&TestTree<Button>(cards.Children[0])
+                .Count(b=>b.Visibility==Visibility.Visible&&AutomationProperties.GetName(b)=="Добавить")==1,
+                "A saved five keeps an explicit sixth-slot control");
             plan=run;Draw();await Task.Delay(130);Shot("five-run.png");
             Width=980;Height=615;await Task.Delay(180);Shot("five-small.png");
-            Check(fiveTiles.Count==5&&cards.Children[0] is System.Windows.Controls.Primitives.UniformGrid&&sessions.Count==0&&labels.Count==0,"Five cards render without live websites or implied account bindings");
-            Width=1210;Height=812;await Task.Delay(130);
+            Check(fiveTiles.Count==5&&cards.Children[0] is UniformGrid&&sessions.Count==0&&labels.Count==0,"Five cards render without live websites or implied account bindings");
             plan=null;
+            var fiveOrder=Roster(data);
+            var larger=data.CopyProfiles();larger.Profiles.Add(sixth);
+            Check(Roster(larger).SequenceEqual(fiveOrder),"Adding a catalog card never expands a saved roster");
+            var six=WithFive(larger,sixth.Name,out selected);
+            Check(ReferenceEquals(selected,sixth)&&Roster(six).SequenceEqual(fiveOrder.Concat(new[]{sixth}))&&
+                larger.FiveKeys.Count==5&&six.Profiles.Count==6,"Manual sixth selection reuses the saved profile and keeps the original leader");
+            WriteFive(six);
+            var loaded=Storage.Load();
+            Check(Roster(loaded).Select(p=>p.Key).SequenceEqual(data.FiveKeys)&&loaded.FiveKeys.Count==GroupLimit,
+                "All six explicit selections survive a catalog reload");
+            Check(FailsInput(()=>WithFive(data,"SeventhMock",out selected))&&data.Profiles.Count==6,
+                "An attempted seventh profile never mutates the catalog");
+            var overflow=data.CopyProfiles();
+            var extra=new Profile{Name="SeventhMock"};
+            overflow.Profiles.Add(extra);overflow.FiveKeys.Add(extra.Key);
+            Check(Roster(overflow).SequenceEqual(Roster(data)),"Oversized saved lists stop at six valid profiles");
+            Draw();await Task.Delay(150);ExampleShot("six-small.png");
+            var narrow=cards.Children[0] as UniformGrid;
+            Check(fiveTiles.Count==GroupLimit&&sub.Text.Contains("6 / 6")&&narrow!=null&&narrow.Columns==3&&narrow.Rows==2&&
+                narrow.Children.Count==GroupLimit&&scroll.ExtentWidth<=scroll.ViewportWidth+2&&
+                !TestTree<Button>(narrow).Any(b=>AutomationProperties.GetName(b)=="Добавить"),
+                "Six cards form two rows of three on a narrow window without a seventh control");
+            Width=1210;Height=812;await Task.Delay(160);ExampleShot("six.png");
+            var wide=cards.Children[0] as UniformGrid;
+            Check(wide!=null&&wide.Columns==GroupLimit&&wide.Rows==1&&fiveTiles.All(t=>t.Frame.ActualWidth>0)&&
+                sessions.Count==0&&labels.Count==0,"Six cards fit the wide layout without opening websites or binding windows");
+            RemoveFive(sixth);
+            Check(Roster(data).SequenceEqual(fiveOrder)&&Storage.Load().Profiles.Count==6&&Storage.Load().FiveKeys.Count==5,
+                "Removing the sixth slot restores the previous group while retaining its catalog card");
             var windows=Enumerable.Range(1,5).Select(x=>new PlayPolicy.Window(x+"-100",x!=1)).ToList();
             var game=new PlayPolicy();
             game.Evaluate(windows,"1-100","",true,0,12,0);

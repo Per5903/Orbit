@@ -16,13 +16,13 @@ partial class Orbit {
         return run!=null&&run.GroupRun&&(run.Route==PartyRoute.Invite||(run.Route==PartyRoute.Leader&&run.Index>0));
     }
     static bool ValidRoster(IList<Profile> list){
-        return list!=null&&list.Count>=2&&list.Count<=5&&list.All(p=>p!=null&&Storage.Valid(p.Name)&&!String.IsNullOrEmpty(p.Key))
+        return list!=null&&list.Count>=2&&list.Count<=GroupLimit&&list.All(p=>p!=null&&Storage.Valid(p.Name)&&!String.IsNullOrEmpty(p.Key))
             &&list.Select(p=>p.Key).Distinct().Count()==list.Count
             &&list.Select(p=>p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()==list.Count;
     }
     void SetRoster(List<Profile> list){
         if(gpoGroup.Active)throw new ArgumentException("Сначала завершите текущую группу GPO.");
-        if(!ValidRoster(list)||list.Any(p=>!data.Profiles.Contains(p)))throw new ArgumentException("Выберите от двух до пяти разных профилей.");
+        if(!ValidRoster(list)||list.Any(p=>!data.Profiles.Contains(p)))throw new ArgumentException("Выберите от двух до шести разных профилей.");
         var copy=data.CopyProfiles();
         copy.FiveKeys=list.Select(p=>p.Key).ToList();
         WriteFive(copy);ClearPartySettings();
@@ -32,7 +32,7 @@ partial class Orbit {
         ForgetLobby();partyRoute=PartyRoute.Game;ResetPartyCode();gpoGroup.Clear();
     }
     static Journey BuildParty(List<Profile> list,string place,PartyRoute route,string leaderNick,string link,bool eco){
-        if(!ValidRoster(list))throw new ArgumentException("Выберите от двух до пяти разных профилей.");
+        if(!ValidRoster(list))throw new ArgumentException("Выберите от двух до шести разных профилей.");
         if(!Enum.IsDefined(typeof(PartyRoute),route))throw new ArgumentException("Проверьте режим запуска.");
         if(route==PartyRoute.Gpo&&place!=GpoPlace)throw new ArgumentException("Для кода GPO нужна Grand Piece Online.");
         if(route==PartyRoute.Leader&&(!Storage.Valid(leaderNick)||list.Skip(1).Any(x=>String.Equals(x.Name,leaderNick,StringComparison.OrdinalIgnoreCase))))
@@ -98,10 +98,13 @@ partial class Orbit {
         if(run.Route==PartyRoute.Gpo&&lobbyMode!=LobbyMode.Off){
             choice+="\n\n"+LobbyTitle(lobbyMode)+"   ·   "+GpoTargetLabel()+
                 ". Orbit передаст код в поля Server Code только выбранных окон и сверит ID сервера."+
-                (lobbyMode==LobbyMode.Team?" Лидер отправит приглашения указанным участникам, остальные примут приглашения от него.":"")+
+                (lobbyMode==LobbyMode.Team?" Автоприём только от лидера в выбранных окнах группы.":"")+
                 " При недоступном меню процесс остановится.";
-            if(lobbyMode==LobbyMode.Team&&original.MainSlot>0)choice+="\n\nВозвращать основу в пати   ·   @"+original.Actual(list[0].Key)+
-                " → @"+original.Actual(list[original.MainSlot].Key)+". После каждого подтверждённого выхода лидер снова пригласит основу, и она примет приглашение. Контроль можно остановить.";
+            if(lobbyMode==LobbyMode.Team&&original.Recipients.Length>0){
+                choice+="\n\nПриглашения от @"+original.Actual(list[0].Key)+"\n"+
+                    String.Join("\n",original.Recipients.Select(e=>"@"+e.Name+"   ·   "+(!e.Enabled?"выкл":e.LocalSlot>0?"с автоприёмом":"принимает сам")))+
+                    "\nПо одному приглашению до подтверждения вступления. Повтор возможен только после выхода из пати.";
+            }
         }
         if(!Confirm(caution+PlaceLabel(data,run.Place)+"\n"+selection+"\n\n"+choice+"\n\nЗапустить группу?"))return;
         // A modal dialog pumps messages. Re-evaluate the whole precondition after confirmation.

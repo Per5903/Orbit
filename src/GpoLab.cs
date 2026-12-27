@@ -172,6 +172,46 @@ partial class Orbit {
             "An empty party panel is insufficient evidence of an exit");
     }
 
+    async Task NicknameLab(SampleLobby[] test,LobbyPort port,int pid){
+        // Two simulated external players. Only the leader's controls are read.
+        var names=new[]{test[0].Name};
+        var a=new InviteEntry(test[2].Name,true,names);
+        var b=new InviteEntry(test[3].Name,false,names);
+        var writes=new List<string>();
+        Func<GpoFlow.Step,bool,Task<Result>> visit=async(step,send)=>{
+            if(step.Slot!=0||step.Peer!=-1||!test.All(x=>x.Inactive()))throw new InvalidOperationException();
+            var hwnd=test[0].Handle;
+            Func<bool> valid=()=>Headless&&Isolated;
+            string target=null;
+            Action<string,string> sink=(id,payload)=>{
+                if(!send||payload!=null||target!=null||id!="invite-2"&&id!="invite-3")throw new InvalidOperationException();
+                target=id;
+            };
+            var reply=await Task.Run(()=>port.Route(step,send,
+                (scope,labels,buttons,secret,act)=>GpoAccessible.TryFixture(hwnd,pid,valid,scope,labels,buttons,secret,act,sink),
+                delegate(int index,out string room,string[] labels){
+                    if(index!=0)throw new InvalidOperationException();
+                    return GpoAccessible.ReadServerFixture(hwnd,pid,valid,out room,labels);
+                }));
+            if(target!=null)writes.Add(target);
+            return reply.ResultCode;
+        };
+        Func<InviteEntry,Task<string>> probe=e=>e.Probe("Sample-A",visit,CancellationToken.None);
+        test[2].Sent=test[2].Joined=test[3].Sent=test[3].Joined=false;
+        test[0].Paint(test);
+        await probe(a);await probe(b);
+        Check(a.Pending&&!b.Pending&&writes.SequenceEqual(new[]{"invite-2"}),
+            "Named party controls address only the enabled user in the leader window");
+        a.Enable(false);b.Enable(true);await probe(b);a.Enable(true);await probe(a);
+        Check(a.Pending&&b.Pending&&writes.SequenceEqual(new[]{"invite-2","invite-3"}),
+            "Switching recipients does not replay a pending invitation through Windows");
+        test[2].Joined=true;test[0].Paint(test);await probe(a);
+        Check(!a.Pending&&b.Pending&&writes.Count==2,"A visible membership clears only one pending name");
+        test[2].Joined=false;test[0].Paint(test);await probe(a);await probe(a);
+        Check(a.Pending&&writes.SequenceEqual(new[]{"invite-2","invite-3","invite-2"}),
+            "A new confirmed absence re-arms a single addressed invitation through the test sink");
+    }
+
     async Task GpoLab(){
         if(!Headless||Demo||!testingMode||!Isolated||!IsTestRoot(Storage.Root)||sessions.Count!=0||seen.Count!=0)
             throw new InvalidOperationException();
@@ -221,6 +261,7 @@ partial class Orbit {
             Check(members==5&&test[0].PartyMade&&test.Skip(1).All(x=>x.Sent&&x.Joined),
                 "Exactly four addressed invitations and four matching acceptances in the fixture");
             await ReinviteLab(test,port,pid);
+            await NicknameLab(test,port,pid);
             Check(requested==5,"The party watcher never requests the private server code");
             Check(test.All(x=>x.Inactive())&&sessions.Count==0&&seen.Count==0&&!IsActive,
                 "Mock activity left the manager and all windows inactive");

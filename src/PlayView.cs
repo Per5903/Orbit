@@ -229,7 +229,7 @@ partial class Orbit {
         ShowResourceText();
         compareButton=PlayButton(comparison!=null?"Остановить":"Сравнить фон",OfferTrial,comparison!=null?"#603F47":"#393553");
         compareButton.IsEnabled=comparison!=null||TrialCount(seen.Count)&&!testingMode&&seen.Keys.All(key=>MayManage(key));
-        compareButton.ToolTip="Сравнить открытое окно, свёрнутое и мягкий режим. Достаточно одного окна Player с разрешённым управлением.";
+        compareButton.ToolTip="Сравнить фон для одного или двух разрешённых окон одной игры. Подождите 15 секунд после подтверждения подключения в Orbit.";
         var actions=Row();
         if(lastComparison!="")actions.Children.Add(PlayButton("CSV",SaveTrialCopy));
         if(comparison!=null||TrialCount(seen.Count))actions.Children.Add(compareButton);

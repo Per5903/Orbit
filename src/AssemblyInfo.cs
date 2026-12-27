@@ -6,5 +6,5 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("Local profile manager and resource monitor for Roblox Player")]
 [assembly: AssemblyVersion("1.13.0.0")]
 [assembly: AssemblyFileVersion("1.13.0.0")]
-[assembly: AssemblyInformationalVersion("1.13.0-preview.4")]
+[assembly: AssemblyInformationalVersion("1.13.0-preview.5")]
 [assembly: ComVisible(false)]

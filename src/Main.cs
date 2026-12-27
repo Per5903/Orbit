@@ -136,20 +136,21 @@ partial class Orbit : Ui {
         var wins=batch.Windows;
         if(restorePending&&meter.Restore()){restorePending=false;notice.Text="Все изменения Orbit сняты.";}
         CheckDialogs(wins);
-        live.Text="●   Окон Player   "+wins.Length;
-        var current=wins.ToDictionary(WindowKey,p=>p.Id);
-        foreach(var old in seen.Keys.Except(current.Keys)){
-            var account=labels.ContainsKey(old)?data.Profiles.FirstOrDefault(x=>x.Key==labels[old]):null;
-            string msg="Окно исчезло   /   PID "+seen[old]+(account==null?"":"   /   @"+account.Name);
+        seen=wins.ToDictionary(WindowKey,p=>p.Id);
+        UpdateFlight(batch);
+        bool reliable=goodSnapshot;
+        live.Text=reliable?"●   Окон Player   "+wins.Length:"Обновляем список окон Player";
+        // Keep only current observations in seen. A prior complete sample can
+        // supply event deltas, never a launch candidate or a control grant.
+        windowHistory.Observe(reliable,seen,labels,delegate(int pid,string owner){
+            var account=owner==null?null:data.Profiles.FirstOrDefault(x=>x.Key==owner);
+            string msg="Окно исчезло   /   PID "+pid+(account==null?"":"   /   @"+account.Name);
             Log(msg);notice.Text=msg;
-        }
-        foreach(var key in current.Keys.Except(seen.Keys))Log("Обнаружено окно   /   PID "+current[key]);
-        seen=current;
-        if(batch.Complete)PruneGpo();
-        if(LobbyBusy&&(!batch.Complete||playerDialogOpen||batch.WithoutWindow.Length!=0))StopLobby();
+        },pid=>Log("Обнаружено окно   /   PID "+pid));
+        if(reliable)PruneGpo();
+        if(LobbyBusy&&(!reliable||batch.WithoutWindow.Length!=0))StopLobby();
         meter.SharedCpu=data.SharedCpu;
-        bool reliable=batch.Complete&&seen.Keys.All(LaunchFlight.Strong)&&!playerDialogOpen;
-        UpdateFlight(batch);UpdateConnections();CheckLobbyState();RefreshManagedPlayers();CheckPartySavings(wins,reliable);
+        UpdateConnections();UpdateReminders();CheckLobbyState();RefreshManagedPlayers();CheckPartySavings(wins,reliable);
         if(reliable)AutoFocusPlayer(wins);
         var choices=Decisions(wins,reliable);
         TrialPolicy(batch,ref choices);
@@ -160,7 +161,7 @@ partial class Orbit : Ui {
         meter.PreferEfficient=AllowEfficient(choices,data.EfficientBackground&&canTune&&
             (softTrial||(!playMode?PartySavings||data.Eco&&data.SharedCpu==0:playBudget==0)));
         meter.Update(wins,false,data.Extras,choices,testingMode,batch.Complete);
-        UpdateLaunchMeasurements();UpdateResources(batch);RecordTrial(batch);Pulse();ServiceRelief(wins,choices);
+        UpdateLaunchMeasurements();UpdateResources(batch);UpdateRecovery();RecordTrial(batch);Pulse();ServiceRelief(wins,choices);
         if(WindowState!=WindowState.Minimized){
         RefreshMeter();
         if(tab=="В игре"||tab==FiveTab||tab==FarmTab)RefreshPlayView(wins);else playReadings.Clear();
@@ -168,10 +169,9 @@ partial class Orbit : Ui {
         RefreshSidebarMeter();RefreshFarm();
         RefreshOverview();
         }
-        miniCount=wins.Count(p=>LoadMeter.IsIconic(p.MainWindowHandle));TickGame(wins);
+        TickGame(wins);
         if(sampling==null||testMeter==null)RefreshGameGpu();
-        string now=String.Join(",",current.Keys);
-        foreach(var k in labels.Keys.Except(current.Keys).ToArray())labels.Remove(k);
+        string now=(reliable?"":"?")+String.Join(",",seen.Keys);
         if(now!=last&&IsLoaded)Draw();last=now;
         RefreshFive();CheckHiddenView();
         }
@@ -195,6 +195,7 @@ partial class Orbit : Ui {
     }
     bool deferredView;
     void Draw(){
+        idleRepaint=null;
         if(WindowState==WindowState.Minimized&&IsLoaded){deferredView=true;return;}
         BeginSkinView();
         bool reuseSearch=tools.Children.Contains(searchFrame)&&(tab=="Все аккаунты"||tab=="Избранное"||tab=="Группа"||tab==FarmTab);
@@ -242,7 +243,7 @@ partial class Orbit : Ui {
             together.ToolTip="Игра и друзья   ·   Ctrl + J";
             var batch=Btn("Действия",Batch,"#4A4072");
             var commands=Row(together,batch);
-            if(marked.Count>=2&&marked.Count<=5){
+            if(marked.Count>=2&&marked.Count<=GroupLimit){
                 var multi=LabelButton("\uE8B1","Мультизапуск",delegate{
                     if(PlayingBusy()){notice.Text="Завершите текущую операцию.";return;}
                     var list=data.Profiles.Where(p=>marked.Contains(p.Key)).ToList();
@@ -280,14 +281,16 @@ partial class Orbit : Ui {
         var avatar=Avatar(p,compact?30:44);
         var left=Row(check,avatar);
         left.Margin=new Thickness(0,0,14,0);
-        bool hasPlayer=labels.ContainsValue(p.Key);
+        string linked=goodSnapshot?LinkedKey(p):null;
+        bool hasPlayer=linked!=null;
         var star=AccountStar(p);
         var open=LabelButton("\uE774",sessions.ContainsKey(p.Key)?"К сайту":p.Used==default(DateTime)?"Войти":"Сайт",()=>Open(p,p.Used==default(DateTime)?"login":"home"),Line);
-        var action=hasPlayer?LabelButton("\uE7F4","На экран",()=>FocusProfile(p),"#1D433D",Mint):
+        var action=hasPlayer?LabelButton("\uE7F4","На экран",()=>FocusProfile(p,linked),"#1D433D",Mint):
             LabelButton("\uE768","Играть",()=>Play(p),"#483978",White);
+        action.IsEnabled=goodSnapshot;
         action.ToolTip=hasPlayer?"Развернуть привязанный Player":"Открыть в Player   ·   "+PlaceLabel(data,DefaultCardPlace(data,p));
         var edit=IconButton("\uE712","Настройки @"+p.Name,()=>Edit(p),"Transparent",Muted,15);
-        var right=hasPlayer?Row(star,open,action,edit):Row(star,open,action,ChooseCardPlace(p),edit);
+        var right=hasPlayer||!goodSnapshot?Row(star,open,action,edit):Row(star,open,action,ChooseCardPlace(p),edit);
         string desc=(p.Group==""?"Без группы":p.Group)+(p.Note==""?"":"   /   "+p.Note.Replace("\r"," ").Replace("\n"," "));
         var name=T("@"+p.Name,15,sessions.ContainsKey(p.Key)||hasPlayer?Mint:White,true);name.ToolTip=name.Text;
         var info=compact?Col(name):Col(name,T(desc,13,Muted));
@@ -378,7 +381,7 @@ partial class Orbit : Ui {
         if(list.Count==0){Warn("Отметьте аккаунты слева от аватара.");return;}
         var f=new Form(this,"Выбрано аккаунтов   "+list.Count,"Выберите, что сделать с отмеченными карточками.");
         Gap(f.Body,Btn("Открыть в разделе «Ферма»",delegate{f.Close();FarmSelection(list);},"#383052","#D9D0FF"),12);
-        if(list.Count>=2&&list.Count<=5){
+        if(list.Count>=2&&list.Count<=GroupLimit){
             var groupPick=Btn("Мультизапуск   ·   "+list.Count,delegate{
                 if(PlayingBusy()){f.Warn("Завершите текущую операцию.");return;}
                 SetRoster(list);f.Close();Navigate(FiveTab);
@@ -456,7 +459,7 @@ partial class Orbit : Ui {
     }
     bool Open(Profile p,string page,bool approved=false,bool planned=false){
         if(DemoBlocked())return false;
-        if(LobbyBusy){notice.Text=watchingMain?"Сначала остановите контроль пати GPO.":"Идёт автовход GPO.";return false;}
+        if(LobbyBusy){notice.Text=watchingNames?"Сначала остановите контроль пати GPO.":"Идёт автовход GPO.";return false;}
         if(!planned&&plan!=null&&(page!="home"||plan.GroupRun)){Warn("Закончите текущий запуск в разделе «Вместе».");return false;}
         if(sampling!=null||comparison!=null){Warn("Завершите замер перед открытием страницы.");return false;}
         if(pausedByUser&&(!sessions.ContainsKey(p.Key)||page!="home")){Warn("Открытие приостановлено. Продолжите проверку в уже открытом окне.");return false;}
@@ -467,6 +470,11 @@ partial class Orbit : Ui {
         Browser b;
         if(!sessions.TryGetValue(p.Key,out b)){
             if(webLife.Occupied(p.Key)){Warn("Дождитесь, пока WebView2 закроет предыдущую страницу.");return false;}
+            if(!testingMode&&!webRuntimeReady){
+                var issue=WebViewReadiness.Check(()=>Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(null));
+                if(issue!=""){Warn(issue);return false;}
+                webRuntimeReady=true;
+            }
             var lease=webLife.Reserve(p.Key);
             try{b=new Browser(p,page,lease);}catch{lease.Finish();throw;}
             sessions.Add(p.Key,b);
@@ -493,6 +501,7 @@ partial class Orbit : Ui {
         if(page.StartsWith("games/")&&Storage.Place(page.Substring(6))!="")b.SetTestGame(Storage.Place(page.Substring(6)));
         p.Used=DateTime.UtcNow;SaveUsage();if(!planned)Draw();notice.Text="Открыт профиль @"+p.Name+". Проверьте имя аккаунта на сайте.";return true;
     }
+    bool webRuntimeReady;
     static bool testingMode;
     [STAThread] public static void Main(string[] args){
         Demo=args.Contains("--demo");

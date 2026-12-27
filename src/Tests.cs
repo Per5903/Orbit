@@ -186,7 +186,8 @@ partial class Orbit {
             Save();
             await TogetherTests();
             await FiveTests();
-            await PartyTests();PartyInviteTests(Check);BrowserBarTests();GpoWatchTests();await GpoReinviteTests();
+            await PartyTests();await GroupLayoutTests();PartyInviteTests(Check);BrowserBarTests();GpoWatchTests();await GpoReinviteTests();
+            SnapshotTests();CapacityTests();SavedRosterTests();GpoNickPortTests();await GpoRecipientsTests();IdleTests();TimingModelTests();WebReadinessTests();RecoveryPanelTests();
             await FarmTests();
             Check(Storage.Load().Profiles.Count==6&&Storage.Load().Games[0].Id=="123","Saved and restored encrypted catalog");
             notice.Text=skinPreview?"Демонстрация интерфейса   ·   Пример с публичными миниатюрами Roblox и условными никами":"";

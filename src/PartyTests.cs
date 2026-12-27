@@ -37,7 +37,7 @@ partial class Orbit {
         try{
             data=DemoCatalog();data.ShowSkins=true;LoadArtSamples();var list=Roster(data);var other=data.Profiles[5];
             Check(list.Count==5&&ValidRoster(list)&&ValidRoster(list.Take(2).ToList())&&
-                !ValidRoster(null)&&!ValidRoster(new[]{list[1]})&&!ValidRoster(data.Profiles),"Roster accepts two through five distinct profiles");
+                !ValidRoster(null)&&!ValidRoster(new[]{list[1]})&&ValidRoster(data.Profiles.Take(6).ToList())&&!ValidRoster(data.Profiles.Take(6).Concat(new[]{new Profile{Key="fixture7",Name="ProfileSeven"}}).ToList()),"Roster accepts two through six distinct profiles");
             Check(!ValidRoster(new[]{list[0],list[0]})&&!ValidRoster(new[]{list[0],new Profile{Name=list[0].Name.ToUpperInvariant()}}),
                 "Repeated profile keys and case-insensitive names are rejected");
             var normal=BuildParty(list,Bee,PartyRoute.Game,"","",true);
@@ -133,21 +133,24 @@ partial class Orbit {
             Check(plan==null&&sessions.Count==0&&seen.Count==0,"The preview cannot start websites, games or a group");
             partyLeaderName="DemoLeader";partyRoute=PartyRoute.Leader;partyEconomy=true;
             Draw();await Task.Delay(90);ExampleShot("party.png");
-            Check(fiveTiles.Count==5&&cards.Children.Count>=4&&sub.Text.Contains("5 / 5"),"Five-player controls and live counts are present");
+            Check(fiveTiles.Count==5&&cards.Children.Count>=4&&sub.Text.Contains("5 / 6"),"Five-player controls and live counts are present");
             Width=980;Height=615;await Task.Delay(170);ExampleShot("party-small.png");
             Check(scroll.ExtentWidth<=scroll.ViewportWidth+2&&tools.ActualWidth>0,"Narrow group page has no horizontal scroll");
+            ExerciseForm(OpenRosterLibrary,f=>f.Shot("rosters.png"));
             ChoosePartyRoute(PartyRoute.Gpo);await Task.Delay(100);ExampleShot("party-gpo-small.png");
             Check(FivePlace==GpoPlace&&partyRoute==PartyRoute.Gpo&&partyLeaderName==""&&!HasPartyCode,"GPO selection clears prior leader and does not invent a private code");
             gpoGroup.SetTarget(GpoTarget.FirstSea);
-            lobbyMode=LobbyMode.Team;preparedNames=new LobbyNames(list,null,2);
+            var aliases=list.Select(x=>x.Name).ToArray();
+            var entries=new[]{new InviteEntry(list[2].Name,true,aliases),new InviteEntry("DemoFriend",false,aliases)};
+            lobbyMode=LobbyMode.Team;preparedNames=new LobbyNames(list,null,entries);
             gpo.Index=1;
             Check(NeedsLobbyCheck(gpo)&&!await CheckPriorMenu(gpo,1),"An isolated menu probe cannot inspect a real client or skip the first check");
             gpo.LobbyChecks=1;
             Check(!NeedsLobbyCheck(gpo)&&!NeedsLobbyCheck(normal),"One successful check permits one queue transition");
             gpo.Index=0;gpo.LobbyChecks=0;
             ExerciseForm(LobbySettings,f=>f.Shot("gpo-automation.png"));
-            Check(CanMinimizePeer(true,2,1)&&CanMinimizePeer(true,2,4)&&!CanMinimizePeer(true,2,0)&&
-                !CanMinimizePeer(true,2,2)&&!CanMinimizePeer(false,2,1)&&!CanMinimizePeer(true,0,1),
+            Check(CanMinimizePeer(true,entries,1)&&CanMinimizePeer(true,entries,4)&&!CanMinimizePeer(true,entries,0)&&
+                !CanMinimizePeer(true,entries,2)&&!CanMinimizePeer(false,entries,1)&&!CanMinimizePeer(true,null,1),
                 "Only unrelated windows can be minimized after the initial party check");
             Check(GetLobbyTargets()==null&&!LobbyReady(list)&&!LobbyBusy,"Demonstration cannot acquire a target or skip the missing code");
             Draw();

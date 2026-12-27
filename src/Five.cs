@@ -7,18 +7,22 @@ using System.Windows;
 using System.Windows.Controls;
 
 partial class Orbit {
+    internal const int GroupLimit=6;
+    const int LegacyRosterLimit=5;
     const string FiveTab="Мультизапуск";
     TextBlock fiveLoad;
     string FivePlace {get{string id=Storage.Place(data.FivePlace);return id==""?Bee:id;}}
     static List<string> FirstFive(Catalog db){
         return db.Profiles.Where(p=>Storage.Valid(p.Name)).GroupBy(p=>p.Name,StringComparer.OrdinalIgnoreCase)
-            .Select(g=>g.First().Key).Take(5).ToList();
+            .Select(g=>g.First().Key).Take(LegacyRosterLimit).ToList();
     }
     static List<Profile> Roster(Catalog db){
-        // A missing list means a first run. An empty list means the user cleared it.
-        var keys=db.FiveKeys??(db.Profiles.Count<=5?db.Profiles.Select(x=>x.Key).ToList():db.QuickKeys);
+        // A missing list may inherit the original five slots. Only a saved selection
+        // can fill the sixth, and an explicitly cleared list always stays empty.
+        var keys=db.FiveKeys??(db.Profiles.Count<=LegacyRosterLimit?db.Profiles.Select(x=>x.Key).ToList():db.QuickKeys);
+        int limit=db.FiveKeys==null?LegacyRosterLimit:GroupLimit;
         return ResolveKeys(db,keys).Where(p=>Storage.Valid(p.Name))
-            .GroupBy(p=>p.Name,StringComparer.OrdinalIgnoreCase).Select(g=>g.First()).Take(5).ToList();
+            .GroupBy(p=>p.Name,StringComparer.OrdinalIgnoreCase).Select(g=>g.First()).Take(limit).ToList();
     }
     string LinkedKey(Profile p){
         return labels.Where(x=>x.Value==p.Key&&seen.ContainsKey(x.Key)&&LaunchFlight.Strong(x.Key)).Select(x=>x.Key).FirstOrDefault();
@@ -33,7 +37,7 @@ partial class Orbit {
         var roster=Roster(db);
         var nick=Storage.NickOnly(name);
         if(nick==""||Storage.Sensitive(name))throw new ArgumentException("Введите только ник, без пароля и ссылок.");
-        if(roster.Count>=5)throw new ArgumentException("Все пять мест уже заняты.");
+        if(roster.Count>=GroupLimit)throw new ArgumentException("Все места в группе уже заняты.");
         if(roster.Any(x=>String.Equals(x.Name,nick,StringComparison.OrdinalIgnoreCase)))throw new ArgumentException("Этот профиль уже выбран.");
         var copy=db.CopyProfiles();
         selected=copy.Profiles.FirstOrDefault(x=>String.Equals(x.Name,nick,StringComparison.OrdinalIgnoreCase));
@@ -44,7 +48,7 @@ partial class Orbit {
         return copy;
     }
     void AddFive(Window owner){
-        if(Roster(data).Count>=5||sampling!=null||comparison!=null)return;
+        if(Roster(data).Count>=GroupLimit||LobbyBusy||gpoGroup.Active||plan!=null||sampling!=null||comparison!=null)return;
         var f=new Form(owner,"Добавить профиль","Введите ник своего аккаунта или выберите сохранённый. Вход выполняется отдельно на сайте Roblox.");
         var name=f.Input("Ник Roblox","",21);
         PreventSecretPaste(f,name,true);
@@ -52,7 +56,7 @@ partial class Orbit {
         var choices=new StackPanel();f.Body.Children.Add(choices);
         Action refresh=delegate{
             choices.Children.Clear();
-            foreach(var p in remaining.Where(x=>x.Name.IndexOf(name.Text.Trim().TrimStart('@'),StringComparison.OrdinalIgnoreCase)>=0).Take(5)){
+            foreach(var p in remaining.Where(x=>x.Name.IndexOf(name.Text.Trim().TrimStart('@'),StringComparison.OrdinalIgnoreCase)>=0).Take(GroupLimit)){
                 var button=Btn("@"+p.Name,delegate{name.Text=p.Name;});
                 Gap(choices,button,6);
             }
@@ -121,7 +125,7 @@ partial class Orbit {
                 "      /      Player   "+(meter.PlayerCpuReady?meter.PlayerCpu.ToString("0.0")+"% CPU":"…")+
                 "      /      Частная ОЗУ   "+(resources!=null&&resources.Complete?ShortGB(resources.Game.Private):"…")+
                 "      /      Свободно   "+(meter.SystemFresh?GB(meter.FreeMB):"…")+
-                (String.IsNullOrEmpty(data.Extras)?"":"\n"+meter.ExtrasText());
+                (String.IsNullOrEmpty(data.Extras)?"":"\n"+meter.ExtrasText())+CapacityText()+LatestLaunchTimes();
         }
     }
 }

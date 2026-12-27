@@ -76,7 +76,7 @@ partial class Orbit {
     readonly GpoGroup gpoGroup=new GpoGroup();
     string GpoTargetLabel(){return TargetName(gpoGroup.Target);}
     string GpoHint(){
-        if(watchingMain)return "Возврат основы включён. Оставьте открытыми окна лидера и основы. Остальные можно свернуть.";
+        if(watchingNames)return "Оставьте открытыми окна лидера и включённых участников. Остальные можно свернуть.";
         if(LobbyBusy)return "Можно остановить автовход в любой момент. Уже отправленные действия не отменяются.";
         if(gpoGroup.Watching)return WatchHint(Roster(data),gpoGroup);
         if(lobbyMode!=LobbyMode.Off)return "Для одной группы. Сверьте ники с игрой. Если меню не поддерживает управление через Windows, Orbit остановится.";

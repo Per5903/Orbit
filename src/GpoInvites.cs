@@ -25,7 +25,7 @@ partial class Orbit {
     }
     static bool ConfirmedInvite(List<Profile> roster,GpoGroup group,GpoTarget target,string leader,
                                 string key,string nick,bool confirmed){
-        return confirmed&&roster.Count>=2&&roster.Count<=5&&roster[0].Key==leader&&leader!=key&&
+        return confirmed&&roster.Count>=2&&roster.Count<=GroupLimit&&roster[0].Key==leader&&leader!=key&&
             group.Target==target&&InviteNick(nick)&&roster.Count(p=>p.Key==key)==1&&
             roster.Count(p=>String.Equals(p.Name,nick,StringComparison.OrdinalIgnoreCase))==1&&
             roster.Any(p=>p.Key==key&&p.Name==nick)&&InviteStatus(group,leader,key)==InviteStage.Ready;
@@ -73,7 +73,7 @@ partial class Orbit {
             choose.SelectedIndex=Math.Max(0,roster.FindIndex(p=>p.Key==gpoGroup.WatchTarget));
             Gap(form.Body,Split(watch,choose),10);
             Gap(form.Body,Wrapped(!available?"Слежение доступно после запуска группы вне Trade Hub.":
-                "Если основа должна получать приглашения, назначьте лидером другую карточку до запуска. Выбор действует до конца группы.",12),6);
+                "Первый участник приглашает остальных. Лидера можно изменить до запуска группы.",12),6);
             var rows=new StackPanel();form.Body.Children.Add(rows);
             Func<bool> current=()=>!closedApp&&generation==gpoGroup.WatchGeneration&&target==gpoGroup.Target&&
                 Roster(data).SequenceEqual(roster)&&!LobbyBusy&&plan==null&&partyRoute==PartyRoute.Gpo&&FivePlace==GpoPlace;

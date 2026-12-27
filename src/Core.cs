@@ -34,12 +34,18 @@ public class Catalog {
     public List<string> QuickKeys=new List<string>();
     public List<string> FiveKeys;
     public string FivePlace="1537690962";
+    List<SavedRoster> savedRosters=new List<SavedRoster>();
+    public List<SavedRoster> SavedRosters {
+        get{return savedRosters;}
+        set{savedRosters=SavedRoster.ReadSafe(value);}
+    }
     public int BenchCount=1,BenchSeconds=90,ViewMode=0;
     internal Catalog CopyProfiles(){
         var copy=(Catalog)MemberwiseClone();
         copy.Profiles=new List<Profile>(Profiles);
         copy.FiveKeys=FiveKeys==null?null:new List<string>(FiveKeys);
         copy.QuickKeys=new List<string>(QuickKeys??new List<string>());
+        copy.savedRosters=savedRosters.ConvertAll(s=>s.Copy());
         return copy;
     }
 }

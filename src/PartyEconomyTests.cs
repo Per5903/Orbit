@@ -52,5 +52,25 @@ partial class Orbit {
             !rights.CanChange("304-404")&&!rights.CanChange("305-405")&&
             restored.Distinct().Count()==4&&!restored.Contains(leader)&&!restored.Contains(other),
             "Loss of the leader revokes group rights while preserving an independent grant");
+
+        var six=Enumerable.Range(1,6).Select(i=>(500+i)+"-"+(800+i)).ToArray();
+        var prior=six.Take(5).ToArray();
+        check(PartySession.Matches(true,0,5,Orbit.GroupLimit,prior,prior.Reverse().ToArray())&&
+            !PartySession.Matches(true,0,6,Orbit.GroupLimit,six,six)&&
+            !PartySession.Matches(true,0,6,7,six,six)&&!PartySession.Matches(true,0,0,7,new string[0],new string[0])&&
+            !PartySession.Matches(true,1,5,Orbit.GroupLimit,prior,prior)&&
+            !PartySession.Matches(false,0,5,Orbit.GroupLimit,prior,prior),
+            "Only a complete matching snapshot can authorize the sixth step and never a seventh");
+        var grants=new ManagedPlayers(300);
+        restored.Clear();
+        for(int i=0;i<six.Length;i++)check(state.Add(grants,six[i],"slot"+i,i==0,false),"Group enrollment "+(i+1));
+        check(state.Members.Count==6&&state.Pending.SetEquals(six.Skip(1))&&!grants.CanChange(six[0])&&
+            six.Skip(1).All(key=>grants.CanChange(key))&&!state.Add(grants,"507-807","slot6",false,false)&&
+            !grants.CanChange("507-807")&&state.Members.Count==6,
+            "One protected leader and five followers receive no seventh grant");
+        state.Clear(grants,restored.Add);
+        check(restored.Count==5&&new HashSet<string>(restored).SetEquals(six.Skip(1))&&
+            !six.Any(key=>grants.CanChange(key))&&state.Pending.Count==0,
+            "Ending a full group revokes and restores precisely five temporary grants");
     }
 }

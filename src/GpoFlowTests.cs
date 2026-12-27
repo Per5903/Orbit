@@ -13,7 +13,7 @@ partial class Orbit {
         internal readonly List<int> MemberAt=new List<int>();
         internal Func<GpoFlow.Step,Task<GpoFlow.Reply>> Override;
         internal readonly GpoFlow Flow;
-        internal GpoFlowProbe(int count=5,bool party=true,CancellationToken cancel=default(CancellationToken)){
+        internal GpoFlowProbe(int count=5,bool party=true,CancellationToken cancel=default(CancellationToken),bool named=false){
             Flow=new GpoFlow(count,party,step=>{
                 Steps.Add(step);
                 if(Override!=null){
@@ -24,7 +24,7 @@ partial class Orbit {
             },(slot,team)=>{
                 if(team){Members.Add(slot);MemberAt.Add(Steps.Count);}
                 else Arrivals.Add(slot);
-            },cancel);
+            },cancel,named);
         }
         internal int Writes {get{return Steps.Count(x=>x.Writes);}}
         internal int Count(FlowOp op){return Steps.Count(x=>x.Kind==op);}
@@ -34,10 +34,27 @@ partial class Orbit {
     }
 
     async Task GpoFlowTests(){
-        Check(FailsInput(()=>new GpoFlowProbe(1))&&FailsInput(()=>new GpoFlowProbe(6))&&
+        Check(FailsInput(()=>new GpoFlowProbe(1))&&FailsInput(()=>new GpoFlowProbe(Orbit.GroupLimit+1))&&
             FailsInput(()=>new GpoFlow(2,true,null,(slot,team)=>{},CancellationToken.None))&&
             FailsInput(()=>new GpoFlow(2,true,s=>null,null,CancellationToken.None)),
             "GPO rejects invalid party sizes and missing callbacks");
+        var six=new GpoFlowProbe(Orbit.GroupLimit);
+        var allSlots=Enumerable.Range(0,6).ToArray();
+        Check(await six.Flow.Run()&&six.Flow.Current.Kind==FlowOp.Finished&&
+            six.Arrivals.SequenceEqual(allSlots)&&six.Members.SequenceEqual(allSlots)&&
+            six.Steps.Where(s=>s.Kind==FlowOp.Invite).Select(s=>s.Peer).SequenceEqual(allSlots.Skip(1))&&
+            six.Steps.Where(s=>s.Kind==FlowOp.Accept).Select(s=>s.Slot).SequenceEqual(allSlots.Skip(1)),
+            "Six players arrive in order with one invitation per follower");
+        Check(LobbyPort.ValidPeer(FlowOp.Invite,0,5,6)&&LobbyPort.ValidPeer(FlowOp.Accept,5,0,6)&&
+            LobbyPort.ValidPeer(FlowOp.Membership,5,0,6)&&LobbyPort.ValidPeer(FlowOp.NickMembership,0,-1,6)&&
+            LobbyPort.ValidPeer(FlowOp.NickInvite,0,-1,1)&&!LobbyPort.ValidPeer(FlowOp.Invite,0,6,6)&&
+            !LobbyPort.ValidPeer(FlowOp.Accept,6,0,6)&&!LobbyPort.ValidPeer(FlowOp.Invite,0,1,7)&&
+            !LobbyPort.ValidPeer(FlowOp.NickInvite,0,-1,7),
+            "GPO permits a sixth slot but rejects out-of-range peers and oversized groups");
+        var explicitList=new GpoFlowProbe(6,true,CancellationToken.None,true);
+        Check(await explicitList.Flow.Run()&&explicitList.Arrivals.SequenceEqual(allSlots)&&explicitList.Members.SequenceEqual(new[]{0})&&
+            explicitList.Count(FlowOp.Invite)==0&&explicitList.Count(FlowOp.Accept)==0,
+            "Named invitations and disabled switches never fall through to a full roster invitation");
         var full=new GpoFlowProbe();
         var slots=Enumerable.Range(0,5).ToArray();
         Check(await full.Flow.Run()&&full.Flow.Current.Kind==FlowOp.Finished&&

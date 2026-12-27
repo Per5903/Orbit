@@ -85,7 +85,10 @@ partial class Orbit {
                     activeRead=read;
                     if(await Task.WhenAny(read,Task.Delay(4000,token))!=read)return;
                     var status=await read;
-                    if(!token.IsCancellationRequested&&CurrentSingleMenu(target))result=status;
+                    if(!token.IsCancellationRequested&&CurrentSingleMenu(target)){
+                        result=status;
+                        if(result==MenuCheck.Ready)MarkMenuObserved(key);
+                    }
                 }
             }catch(Exception){result=MenuCheck.Window;}
             finally{

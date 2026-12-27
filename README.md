@@ -1,12 +1,12 @@
 # Orbit
 
-**1.13.0-preview.4** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
+**1.13.0-preview.5** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
 
-В **Аккаунтах** отметьте 2–5 карточек и нажмите **Мультизапуск** для настройки группы. Подпись «Запуск» показывает игру для следующего запуска. Историю посещений она не ведёт. В окне сайта доступны навигация, масштаб и общая пауза. **Возвращать основу в пати** в GPO работает в экспериментальном режиме и требует доступного меню. Совместимость с игрой пока не подтверждена.
+Выберите 2–6 карточек в **Аккаунтах** и нажмите **Мультизапуск**. Кнопка **Составы** сохраняет порядок, лидера и игру. В профиле **Запуск** показывает выбранную игру для следующего входа. Для GPO добавлен список точных @ников с отдельными выключателями. **Работа в живой игре пока не подтверждена.**
 
 В этой версии можно выбрать Grand Piece Online из карточки и проверить меню на одном клиенте. Orbit проверяет подписи Player EXE и DLL. Если зарегистрированный Player не прошёл проверку, Orbit выберет другую установку только при наличии ровно одной проверенной альтернативы. Реестр Windows не меняется.
 
-Select 2–5 cards and choose **Мультизапуск** to prepare a group. The game beside **Запуск** is the next launch destination. The profile browser has navigation and zoom controls. Optional party restoration targets one member and depends on accessible game controls. It has only been tested on simulated windows.
+Select 2–6 cards and choose **Мультизапуск**. The first card leads the group. **Составы** saves the order and game. **Запуск** indicates the next launch destination. GPO party controls support multiple exact usernames and individual switches in the local test environment. Live compatibility is unverified.
 
 This preview adds a single-client menu check and a Grand Piece Online shortcut. It verifies both Player files and requires a unique verified alternative if the registered installation fails validation. It leaves Windows protocol settings unchanged.
 
@@ -27,6 +27,12 @@ This preview adds a single-client menu check and a Grand Piece Online shortcut. 
 
 ![Панель сайта Roblox с управлением масштабом и запуском игры](docs/profile-browser.png)
 
+![Шесть карточек и настройки группы на демонстрационных данных](docs/shortlist.png)
+
+## Обновление и откат
+
+Перед переходом на другую версию закройте Orbit и отдельно скопируйте файл `%LOCALAPPDATA%\OrbitRoblox\catalog.dat` в личную папку. В исходниках есть [необязательный скрипт с побайтной проверкой](tools/Backup-OrbitCatalog.ps1). В β4 видны пять участников из шести, все карточки остаются. **Первая запись из β4 удалит именованные составы β5**, в том числе при фоновом сохранении. Для возврата к β5 закройте Orbit, сохраните текущий файл отдельно и восстановите копию β5 в исходную папку. Более поздние изменения останутся в отдельной копии. Для чтения нужна та же учётная запись Windows. Данные сайтов WebView2 в эту копию не входят.
+
 ## Начало работы
 
 1. Распакуйте **все файлы** архива для Windows в отдельную папку. Для обновления сначала закройте старую версию Orbit. Оставьте прежний каталог данных на месте.
@@ -46,7 +52,7 @@ This preview adds a single-client menu check and a Grand Piece Online shortcut. 
 | Обзор | Избранные карточки, текущая нагрузка и переход к игре |
 | Аккаунты | Сетка, список, избранное, группы, поиск по нику и заметкам, необязательные скины |
 | Игры | Библиотека мест, запуск с выбранным профилем, страницы друзей и приглашений |
-| Ферма | Личные задачи, счётчики, ежедневные отметки, отмена последней правки и пять ярлыков для выбора профиля |
+| Ферма | Личные задачи, счётчики, ежедневные отметки, отмена последней правки и сохранённые составы до шести участников |
 | Окна Player | Разрешения на управление, размер окна, приоритет фона и сравнение режимов |
 | Нагрузка | Наблюдение за CPU и памятью, мини-окно, тест игры, история и CSV |
 
@@ -70,7 +76,7 @@ This preview adds a single-client menu check and a Grand Piece Online shortcut. 
 
 Для новых установок по умолчанию показываются инициалы. При включении скинов видимые ники используются в запросах к публичным сервисам Roblox. Статистика времени опирается на локальные признаки подключения к игре и может быть неполной. Подпись профиля и миниатюра не подтверждают личность вошедшего пользователя.
 
-Если Roblox возвращает 429, остановите попытки и дождитесь снятия ограничения. Проходите проверки на официальной странице. Используйте только собственные аккаунты. Проект не поддерживает обход проверок, инъекцию кода, игру за пользователя и мультизапуск. Учитывайте [правила Roblox для сторонних программ](https://en.help.roblox.com/hc/en-us/articles/56300668614548-Third-Party-Programs-and-Your-Roblox-Account). Orbit — независимый проект, не связанный с Roblox Corporation.
+Если Roblox возвращает 429, остановите попытки и дождитесь снятия ограничения. Проходите проверки на официальной странице. Используйте только собственные аккаунты. В предварительной версии есть экспериментальная очередь запуска. Обход проверок, инъекции и внешние исполнители не поддерживаются. Учитывайте [правила Roblox для сторонних программ](https://en.help.roblox.com/hc/en-us/articles/56300668614548-Third-Party-Programs-and-Your-Roblox-Account). Orbit — независимый проект, не связанный с Roblox Corporation.
 
 ## English guide
 
@@ -78,10 +84,14 @@ Orbit is an independent, local Windows x64 desktop manager for your own Roblox p
 
 1. Download the [Windows ZIP](https://github.com/Per5903/Orbit/releases/download/v1.12.0/Orbit-1.12.0-Windows-x64.zip), verify its hash and extract all files to the same folder. Close any previous version before upgrading. Windows 10 or 11 x64, .NET Framework 4.8+, Edge WebView2 Runtime and the official desktop Roblox Player are the supported setup.
 2. Run `Orbit.exe`. To preview the UI with fictional accounts, use `.\Orbit.exe --demo` from PowerShell. `Orbit-Quick.exe` tries to start Player with its current app session when no client is running.
-3. Use **Добавить аккаунт** to add your username, **Войти** to sign in on Roblox, and **Играть** to play. Verify the signed-in name on the site. Close Player before switching to another profile. Individual launches need a clean start. See the [group preview](docs/party.md#english) for the separate 2–5 profile queue.
+3. Use **Добавить аккаунт** to add your username, **Войти** to sign in on Roblox, and **Играть** to play. Verify the signed-in name on the site. Close Player before switching to another profile. Individual launches need a clean start. See the [group preview](docs/party.md#english) for the separate 2–6 profile queue.
 4. Use **Окна Player** to grant control to a specific window and **Нагрузка** to review performance. Background changes are optional. No fixed FPS or memory savings are guaranteed.
 
 Keep your local data folder, login information, launch links and browser files private. The app does not collect passwords in profile cards. Sign-in is handled by Roblox in WebView2. Enable skins only if you want Roblox to receive the usernames shown on screen. Orbit does not automate gameplay or security challenges.
+
+### Back up before switching versions
+
+Close Orbit and copy `%LOCALAPPDATA%\OrbitRoblox\catalog.dat` to a private folder or use [the source helper](tools/Backup-OrbitCatalog.ps1). The first save in β4 drops β5 named rosters. Before returning to β5, close Orbit, keep the current file separately and restore the β5 copy under the same Windows account. Website sessions are stored separately.
 
 ### Verify a download
 

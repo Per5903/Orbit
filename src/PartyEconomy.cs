@@ -14,7 +14,7 @@ partial class Orbit {
         public string Leader {get;private set;}
         public bool Active {get{return Leader!=null&&Members.Count>1;}}
         public bool Add(ManagedPlayers rights,string key,string owner,bool leader,bool menu){
-            if(!LaunchFlight.Strong(key)||String.IsNullOrEmpty(owner)||Members.Count>=5||
+            if(!LaunchFlight.Strong(key)||String.IsNullOrEmpty(owner)||Members.Count>=Orbit.GroupLimit||
                 Members.ContainsKey(key)||Members.ContainsValue(owner))return false;
             if(leader){
                 if(Members.Count!=0)return false;

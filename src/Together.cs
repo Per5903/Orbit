@@ -10,6 +10,7 @@ partial class Orbit {
     class Step {
         public Profile Account;
         public string Page,Friend,Help;
+        public double StartedAt=-1;
     }
     class Journey {
         public List<Step> Steps;
@@ -194,6 +195,7 @@ partial class Orbit {
             if(!GuidedMember(run))s.Page="games/"+run.Place;
         }
         var before=goodSnapshot?stableKeys.ToArray():null;
+        s.StartedAt=elapsed.Elapsed.TotalSeconds;
         if(!Open(s.Account,s.Page,run.Solo,true)){
             if(run.Fast)StopDirect(run,"open","Не удалось открыть карточку. Проверьте состояние сайта.",false);
             return;
@@ -261,6 +263,7 @@ partial class Orbit {
         var run=plan;
         plan=null;WakeQueue();
         if(run!=null&&run.GroupRun&&!complete){ClearPreviousMembers();gpoGroup.Start();ForgetLobby();}
+        if(complete&&run!=null&&run.GroupRun){AttachReminders(run);AttachRecovery(run);}
         ReleaseParty(run);
         if(run!=null&&run.Fast)queuePhase=complete?"complete":"cancel";
         if(run!=null&&run.Opened!=null){
