@@ -1,4 +1,4 @@
-﻿ORBIT 1.13.0-preview.5     Windows x64       Интерфейс на русском языке
+﻿ORBIT 1.13.0-preview.8     Windows x64       Интерфейс на русском языке
 
 Быстрый старт
 1. Распакуйте весь архив в отдельную папку, например в «Документы».
@@ -32,6 +32,8 @@
   Не запускайте одновременно разные версии или копии Orbit.
 
 Игра и ресурсы
+• В preview.8 Orbit реже перерисовывает интерфейс. После отмены запуска
+  свёрнутая страница WebView2 может снова переходить в спящий режим.
 • «Окна Player» → «В игре». Нажмите замок нужного окна, чтобы разрешить
   управление до конца сеанса. В «Лимитах» можно отдельно разрешить управление
   подтверждёнными запусками из карточки. Остальные окна защищены.
@@ -55,7 +57,7 @@
   стрелкой рядом с «Играть». В окне сайта нажмите процент для сброса масштаба.
 • Выберите 2–6 карточек и нажмите «Мультизапуск» для настройки состава.
 
-Группа до шести человек в версии 1.13.0-preview.5
+Группа до шести человек в версии 1.13.0-preview.8
 • По правилам Roblox сторонний мультизапуск на одном устройстве запрещён.
   Возможны ограничения аккаунта. Эта сборка экспериментальная.
 • «Ферма» → «Мультизапуск». Выберите от 2 до 6 своих профилей. Проверьте
@@ -77,17 +79,20 @@
   «Авто · выкл» → «Вход + пати». Если имена на карточках отличаются,
   в «Ники в игре» укажите настоящие @ники только для этого запуска.
   Подтвердите состав группы и оставьте окна Player развёрнутыми.
-• Автовход экспериментальный. Совместимость с GPO не подтверждена.
+• Orbit пока не распознаёт меню GPO через Windows UI Automation.
+  Войдите на сервер и соберите пати вручную в самой игре.
   Если Windows не видит меню или имя лидера, очередь остановится перед
   вторым клиентом. «Продолжить» в этом случае включает ручной режим.
   Для автовхода нужны отдельные доступные элементы Windows для поля кода,
   кнопки входа, мира, ID сервера и приглашения с указанием отправителя.
-  Если GPO рисует только игровую картинку или требует нажатия Enter,
+  Если Windows не видит отдельных кнопок и полей,
   закончите вход вручную. Не повторяйте действие, пока не проверите игру.
   «Остановить автовход» прекращает новые действия. Окна не закроются.
-• Ручной вход в главное меню Grand Piece Online. Дождитесь всех окон.
-  В игре откройте Private Servers, вставьте код в Server Code, нажмите Enter.
-  Сверьте море и сервер с лидером. Направление в Orbit служит подсказкой.
+• Ручной вход в GPO. Дождитесь окончания очереди. В каждом окне откройте
+  «Частные серверы / Присоединение друзей». Заполните нижнее поле
+  «Код Сервера» и нажмите вне поля. При INVALID CODE! проверьте код.
+  Для входа в мир выберите «Обычный». Сверьте море и сервер с лидером.
+  Так два игрока вручную вошли на один приватный сервер и собрали пати.
   Код хранится в памяти до сброса или выхода. При ручном копировании
   другие программы могут читать буфер. Через 30 секунд Orbit пытается
   очистить только свою копию. Смена направления сбрасывает отметки.
@@ -108,9 +113,14 @@
   и при отсутствии всех Player. Доступно только для обычной игры.
 • Прогноз на 6 и 10 окон требует замеров хотя бы двух подключённых игроков
   в одном плейсе. Десять окон в этой версии не запускаются.
-• В ручном режиме отметьте вход на сервер на карточках. У лидера отметьте создание
-  пати. «Сбор пати» составляет очередь из тех, кто вошёл и ещё вне пати.
-  Отправьте и примите приглашения в самой игре, затем отметьте участников.
+• Для первого приглашения отметьте «Я на сервере» у лидера и участника.
+  Откройте «Сбор пати» и сверьте ник с игрой. В окне лидера внизу экрана
+  GPO откройте «Группа» и введите ник в поле «Имя пользователя».
+  Сверьте найденного игрока и нажмите «Пригласить». В окне участника
+  нажмите «Принять» справа внизу. У лидера появится «has joined your party».
+  Убедитесь, что каждый игрок видит слева полосы второго участника.
+  Закройте список Orbit и отметьте «Я в пати» сначала у лидера, затем
+  у участника.
   «Следить за составом» в ручном списке учитывает только ваши отметки.
   Группа Roblox Party и внутриигровая пати GPO работают отдельно.
 • «Экономия фона» действует только в сеансе. Фоновое окно группы может
@@ -148,6 +158,8 @@ When a game is unavailable, check the developer’s announcements. During
 maintenance wait for reopening before trying again. A VIP code is only
 used inside GPO.
 Inter and Inter Display are bundled. See Inter-LICENSE.txt.
+Preview.8 reduces unnecessary redraws and allows a minimized WebView2 page
+to sleep after a cancelled launch.
 Sign in only through Roblox. The experimental group queue needs a clean start
 with no running Player. Roblox prohibits third-party multi-instance tools
 and may restrict accounts. There is no live performance validation for GPO.
@@ -155,11 +167,23 @@ Use Ферма → Мультизапуск to prepare 2–6 profiles. The first
 To check a single client, start Grand Piece Online from its profile card.
 Keep the main menu visible. In Мультизапуск → GPO choose Проверить меню GPO.
 This read-only probe checks Windows controls without entering a code.
-GPO is manual by default. The opt-in Вход + пати experiment depends on
-accessible Windows controls for verified names, room IDs and invitations.
-Real GPO support is unconfirmed. The queue stops if a required control is
-missing. Continue manually if needed. No global input. The code is kept in
-memory until cleared or Orbit exits. Other apps can read a copied code.
+GPO is manual by default. Wait for the queue to finish. In each window open
+Частные серверы / Присоединение друзей. Fill in the lower Код Сервера field
+and click outside it. Check the code if INVALID CODE! appears. Select Обычный
+to enter the world. Check the sea and server against the leader's. Two
+players manually joined the same private server and formed a party this way.
+Mark Я на сервере for the leader and recipient. In Сбор пати check the exact
+username. In the leader's GPO window open Группа at the bottom of the screen.
+Enter the username in Имя пользователя. Check that the game found the right
+player and choose Пригласить. The recipient selects Принять at the bottom right.
+The leader should see a message ending in “has joined your party”. Each
+player should see the other player's status bars on the left. Close the Orbit
+list and mark Я в пати for the leader first, then the member.
+The opt-in Вход + пати experiment depends on accessible Windows controls.
+Orbit still cannot detect the GPO menu through Windows UI Automation.
+Missing controls pause the queue. Continue manually if needed.
+The code stays in memory until cleared or Orbit exits.
+Other apps can read a copied code.
 A group link is not saved in the catalog. WebView2 can keep website history.
 Select 2–6 cards to open group setup. Запуск is the next game on the card.
 Use Составы for saved groups. Кого приглашать в пати accepts exact usernames
@@ -180,3 +204,29 @@ https://github.com/Per5903/Orbit/releases
 Close Orbit before switching versions. Copy the file above to a private
 folder. A save in β4 drops β5 named rosters. Restore the copy with Orbit
 closed under the same Windows account. Keep the newer file separately.
+
+
+Сравнение нагрузки группы (3–6 окон)
+------------------------------------
+
+В разделе «Окна Player» выберите «Сравнить группу». Для GPO сначала проверьте мир в игре и отметьте «Я на сервере» у каждого участника. За 12 секунд вернитесь к лидеру и оставьте его в фокусе на 30 секунд. Измените один параметр фона и в течение пяти минут нажмите «Начать B». Повторите замер в той же сцене. Сравнение не меняет окна и настройки. Частная ОЗУ отражает резидентные страницы, commit — объём выделенной памяти. Сумма рабочих наборов может учитывать общие страницы несколько раз.
+
+Group comparison (3–6 players)
+------------------------------
+
+Choose «Окна Player» → «Сравнить группу». In GPO, first verify the world and mark each arrival manually. Return to the leader within 12 seconds and keep it focused for 30 seconds. Change one background setting, choose «Начать B» within five minutes and repeat in the same scene. This comparison never controls windows. Private working set measures resident memory. Commit measures allocated memory. Summed working sets may double-count shared pages.
+
+«Версии Player» позволяет на один запуск выбрать для карточки другую
+подписанную сборку той же версии, если её уже установил Roblox.
+По умолчанию используется «Авто». Обновления остаются включены.
+
+Версии Player lets you select another installed and signed build of the
+same release for one group run. Auto is the default. Updates stay enabled.
+
+
+Интервал 90 с / Group spacing
+------------------------------
+
+Опция «Интервал 90 с» в мультизапуске оставляет минимум 90 секунд от запуска Player до открытия страницы следующей карточки. Она выключена по умолчанию и действует до закрытия Orbit. Запуск всё равно ждёт подтверждения подключения и запаса ресурсов. При ошибке 429 дождитесь снятия ограничения. Orbit не повторяет запрос автоматически.
+
+Enable «Интервал 90 с» to leave at least 90 seconds between starting a Player and opening the next group page. This setting defaults to off and lasts until Orbit exits. Connection and resource checks still apply. Wait for the service to lift a 429 rate limit. Orbit will not retry automatically.

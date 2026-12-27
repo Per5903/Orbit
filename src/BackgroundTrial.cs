@@ -65,7 +65,7 @@ partial class Orbit {
     }
     void OfferTrial(){
         if(comparison!=null){StopComparison("Сравнение остановлено.");return;}
-        if(testingMode||Isolated)return;
+        if(testingMode||Isolated||groupTrial!=null)return;
         var selected=seen.Keys.ToArray();
         if(!TrialCount(selected.Length)||selected.Any(k=>!MayManage(k))){Warn("Для сравнения нужен доступ к одному или двум окнам. Нажмите на замок в карточке нужного Player.");return;}
         string scene=TrialScene();
@@ -74,7 +74,7 @@ partial class Orbit {
         StartComparison(selected,scene);
     }
     void StartComparison(string[] selected,string scene){
-        if(testingMode||Isolated||closedApp||comparison!=null)return;
+        if(testingMode||Isolated||closedApp||comparison!=null||groupTrial!=null)return;
         UpdatePlayers();
         if(TestBusy||sampling!=null||!TrialCount(seen.Count)||restorePending||(singleFocus&&seen.Count>1)){
             notice.Text="Для сравнения оставьте открытым Player и закройте сайты Orbit. Для двух окон отключите автосворачивание.";return;
@@ -234,6 +234,7 @@ partial class Orbit {
         }catch{StopComparison("Не удалось проверить окно Player. Сравнение остановлено.");}
     }
     void RecordTrial(Players.Batch batch){
+        if(groupTrial!=null)RecordGroupTrial(batch);
         var run=comparison;
         if(run==null)return;
         if(!MayManage(run.Key)||batch.Windows.Any(p=>!MayManage(p,WindowKey(p)))){

@@ -44,6 +44,26 @@ partial class Orbit {
             !PlayerTarget.InstalledPath(install.Replace("version-test","random"))&&!PlayerTarget.InstalledPath("RobloxPlayerBeta.exe"),"Only a versioned desktop Player installation");
         Check(PlayerTarget.PlayerName("RobloxApp.exe")&&PlayerTarget.PlayerName("RobloxPlayerBeta.exe")&&
             !PlayerTarget.PlayerName("Roblox.exe")&&!PlayerTarget.PlayerName(null),"Reject renamed installer and unnamed binaries");
+        var installedRelease=new Version(0,777,0,100);
+        Check(PlayerTarget.SameRelease(installedRelease,new Version(0,777,234,121))&&
+            !PlayerTarget.SameRelease(installedRelease,new Version(0,776,234,121))&&
+            !PlayerTarget.SameRelease(installedRelease,new Version(1,777,234,121))&&
+            !PlayerTarget.SameRelease(installedRelease,new Version(0,777))&&
+            !PlayerTarget.SameRelease(null,installedRelease)&&!PlayerTarget.SameRelease(installedRelease,null),
+            "One-run Player build selection requires a complete version in the registered release");
+        var packedBuild=new Version(0,777,4,2);
+        Check(PlayerTarget.FullBuild("0, 777, 4, 65538",packedBuild).Revision==65538&&
+            PlayerTarget.FullBuild("0, 777, 4, 65539",packedBuild)==packedBuild&&
+            PlayerTarget.FullBuild("0.776.4.65538",packedBuild)==packedBuild&&
+            PlayerTarget.FullBuild(null,packedBuild)==packedBuild,"Show full revision only if it matches all numeric file version fields");
+        var sampleBuilds=new Dictionary<string,Version>{{"selected",installedRelease},{"outside",new Version(1,2,3,4)}};
+        var chosenBuilds=SelectedBuilds(new List<Profile>{new Profile{Key="first"},new Profile{Key="selected"}},sampleBuilds);
+        sampleBuilds.Clear();
+        Check(chosenBuilds.Count==1&&chosenBuilds["selected"]==installedRelease,"Build choices follow the profile key and snapshot only the selected roster");
+        Check(RemainingSpacing(true,0,0,3)==0&&RemainingSpacing(false,1,2,5)==0&&
+            RemainingSpacing(true,1,4,4)==90&&RemainingSpacing(true,2,4,93.99)==1&&
+            RemainingSpacing(true,2,4,94)==0&&RemainingSpacing(true,3,200,20)==90,
+            "The optional group interval only delays later launches and never shortens a pending wait");
         int tries=0;
         using(var unique=PlayerTarget.ChooseVerified(new[]{"first","FIRST","second"},"first",s=>{
             tries++;return s=="second"?new System.IO.MemoryStream():null;
@@ -69,7 +89,8 @@ partial class Orbit {
         EvidenceTests();
         var trialRows=Enumerable.Range(0,5).SelectMany(i=>Enumerable.Range(0,3).Select(j=>new TrialPoint{Weight=2,Phase=i})).ToList();
         Check(CompleteTrial(trialRows),"Five stable background phases");
-            Check(!TrialCount(0)&&TrialCount(1)&&TrialCount(2)&&!TrialCount(3),"Background comparison works with one enrolled client");
+        Check(!TrialCount(0)&&TrialCount(1)&&TrialCount(2)&&!TrialCount(3),"Only single-window active comparisons accept one or two clients");
+        GroupBackgroundTrialTests();
             foreach(var r in trialRows){r.Private=1024;r.Cpu=r.Phase==2?7.25:10;r.Efficient=r.Timers=r.Qos=true;}
             var trialResult=TrialReport(trialRows);
             Check(trialResult.Contains("Частная ОЗУ")&&trialResult.Contains((7.25).ToString("0.00")+"%")&&trialResult.Contains("таймеры"),"Single Player comparison reports separate private RAM and CPU effects");

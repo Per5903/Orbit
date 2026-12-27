@@ -75,7 +75,18 @@ partial class Orbit {
             sampling!=null?(Action)(()=>Navigate("Тест игры")):MeasureCurrent,Line,"#DDD6FB");
         bench.IsEnabled=sampling!=null||canChange&&FiveBound()>0;
         var windows=LabelButton(GlyphFor("В игре"),"В игре",()=>Navigate("В игре"),Line,"#DDD6FB");
-        var switches=Row(HideOrbitSwitch(canChange),PartyEcoOption(canChange));
+        var switches=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
+        switches.Children.Add(HideOrbitSwitch(canChange));
+        var eco=PartyEcoOption(canChange);
+        eco.VerticalAlignment=VerticalAlignment.Center;eco.Margin=new Thickness(8,3,0,3);
+        switches.Children.Add(eco);
+        if(!gpoGroup.Active&&partyMembers.Count==0){
+            var spacing=new CheckBox{Content="Интервал "+GroupSpacing+" с",IsChecked=spaceGroup,Foreground=B(White),
+                IsEnabled=canChange&&run==null,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,3,0,3)};
+            spacing.ToolTip="Не открывать следующую страницу раньше, чем пройдёт "+GroupSpacing+" с после запуска Player. При ошибке повторов нет.";
+            spacing.Click+=delegate{spaceGroup=spacing.IsChecked==true;};
+            switches.Children.Add(spacing);
+        }
         Gap(cards,Split(switches,Row(RosterLibraryButton(),skinsButton,bench,windows)),10);
         fiveLoad=Wrapped("",12,Muted);
         Gap(cards,Framed(fiveLoad,"#161720",12,11),8);

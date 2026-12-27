@@ -1,5 +1,28 @@
 # Release history
 
+## 1.13.0-preview.8
+
+- «Интервал 90 с» добавляет паузу перед открытием следующей карточки группы. Исправлен вывод длинного номера сборки Player.
+- На двух реальных клиентах проверены общая приватка и приём в пати через меню GPO. Автоматический режим пока не подтверждён.
+- Optional 90-second spacing before the next group page and full-length Player build numbers. Two players joined a private world and formed a party manually. Automatic control remains unverified.
+
+## 1.13.0-preview.7
+
+- В «Версии Player» можно выбрать установленную сборку Roblox для карточки на один запуск.
+- Added a one-run per-profile choice of installed, signed Roblox builds in the same release.
+- Orbit реже перерисовывает интерфейс. После отмены запуска свёрнутая страница WebView2 снова может переходить в спящий режим.
+- Обновлены подсказки для ручного входа в GPO. Один игрок дошёл до стартового города. Автовход и сбор пати в реальной игре пока не подтверждены.
+- «Сбор пати» показывает первого получателя после отметки входа обоих игроков на сервер. Отмечать вступление в пати нужно после принятия приглашения и сверки в игре.
+- Orbit avoids redundant redraws and lets a minimized WebView2 page sleep after a cancelled launch.
+- Updated the GPO guide after one player reached the starting town manually. Automatic entry and party formation remain unverified in the live game.
+- The manual party list shows the first recipient once both players are marked on the server. Mark party membership after acceptance and an in-game roster check.
+
+## 1.13.0-preview.6
+
+- Два замера по 30 секунд для группы из 3–6 Player. Окно лидера и состав проверяются на каждом шаге. Вход в мир GPO отмечается вручную.
+- Исправлено ложное сообщение об открытой игре при наличии пары фоновых меток запуска. Если работает хотя бы один Player или проверка неполная, запуск по-прежнему отменяется.
+- Added a passive comparison for 3–6 players and fixed a false busy state with no running Player.
+
 ## 1.13.0-preview.5
 
 **Предварительная версия для Windows x64.** Стабильная версия остаётся 1.12.0. Интерфейс на русском языке.

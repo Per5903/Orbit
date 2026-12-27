@@ -1,10 +1,12 @@
-# Orbit 1.13.0-preview.5
+# Orbit 1.13.0-preview.8
 
 Локальная предварительная сборка для Windows x64. Стабильная [1.12.0](https://github.com/Per5903/Orbit/releases/tag/v1.12.0) открывает один Player.
 
 > [Правила Roblox](https://en.help.roblox.com/hc/en-us/articles/56300668614548-Third-Party-Programs-and-Your-Roblox-Account) запрещают сторонний мультизапуск на одном устройстве и программы, играющие вместо пользователя. Возможны ограничения аккаунтов. Эта сборка не проверена на пяти реальных игровых клиентах.
 
 ## Как устроена группа
+
+**Версии Player** оставляет «Авто» по умолчанию. Если Roblox переключает установленную сборку при запуске конкретной карточки, нажмите кнопку возле неё и выберите сборку, которую загрузил Roblox. Orbit сверяет первые две части версии EXE с зарегистрированным Player и проверяет подписи EXE и соседней DLL. Если найдено несколько подходящих установок с одинаковым номером, выбрать этот номер нельзя. Выбор действует на один запуск. Если сборка исчезла, запуск остановится. Обновления Roblox не отключаются.
 
 **Ферма → Мультизапуск** собирает от двух до шести выбранных карточек. Сверьте вход на сайте Roblox для каждой карточки. Подпись задаётся вручную и может отличаться от настоящего имени. Первая карточка — лидер.
 
@@ -29,7 +31,7 @@
 
 ## Экспериментальный автовход
 
-**Работа в реальной GPO не подтверждена.** Вариант предназначен для интерфейса, который предоставляет именованные элементы через [Windows UI Automation](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.invokepattern). В [документации внутриигрового интерфейса Roblox](https://create.roblox.com/docs/reference/engine/classes/ScreenGui) нет гарантии, что такая поддержка доступна. Подписи ниже — требования эксперимента. Они не получены из живой GPO.
+**Orbit пока не распознаёт меню GPO через [Windows UI Automation](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.invokepattern).** Для входа на сервер и сбора пати используйте [ручной режим](#ручной-вход-и-пати-в-gpo). В [документации Roblox](https://create.roblox.com/docs/reference/engine/classes/ScreenGui) нет гарантии доступности элементов меню для Windows. В таблице ниже приведены требования экспериментального режима.
 
 1. Выберите группу, перейдите в **GPO**, задайте код и нужное море. В **Авто · выкл** можно выбрать **Автовход** для сервера или **Вход + пати** для First Sea и Second Sea. По умолчанию используются ручные действия.
 2. Если название карточки отличается от настоящего @ника, раскройте **Ники в игре**. Изменения действуют на один запуск и не попадают в каталог. Перед началом проверьте список приглашённых. Держите окна развёрнутыми.
@@ -48,7 +50,7 @@
 
 Один графический холст, поле только с подтверждением Enter, отсутствие никнейма, неоднозначные кнопки, чужой сервер или чужое приглашение не подходят. Программа не посылает системные нажатия клавиш и не нажимает по координатам. Если игра или провайдер меняют фокус при обработке действия, Orbit не пытается вернуть его принудительно. Код нужен в открытом виде на время вызова ValuePattern. Сайт и игра могут обрабатывать его на своей стороне. Orbit не записывает код и идентификатор сервера в отчёт.
 
-**Проверки.** Автономные тесты на пяти участниках моделируют положительные и отрицательные ответы. Отдельный тест проверяет 102 шага на пяти окнах WPF через Windows. Для всех 34 действий он сверяет выбранные поля и кнопки с ожидаемыми целями. Для сохранения фокуса тесты записывают выбранную цель в памяти, не отправляя нажатия и код в Player. Фактическое выполнение действий в игре и расположение её элементов не проверены.
+**Проверки.** Автономные тесты на пяти участниках моделируют положительные и отрицательные ответы. Отдельный тест проверяет 102 шага на пяти окнах WPF через Windows. Для всех 34 действий он сверяет выбранные поля и кнопки с ожидаемыми целями. Для сохранения фокуса тесты записывают выбранную цель в памяти, не отправляя нажатия и код в Player. Эти тесты не проверяют выполнение действий в живой игре.
 
 ## Приглашения по никам
 
@@ -60,14 +62,21 @@
 4. На время проверки оставьте развёрнутыми окна лидера и включённых участников. Для приглашения нужен доступный Windows состав пати с ролью лидера и точная кнопка. Локально дополнительно проверяются оба окна, сервер и состояние вне пати.
 5. Если игрок уже в пати, отправки нет. После приглашения переключатели не сбрасывают ожидание. Для нового приглашения требуется подтверждённое вступление и новый выход. Неясная доставка не ведёт к повторным отправкам. **Остановить контроль** оставляет Player открытым.
 
-В реальной GPO доступность нужных Windows-элементов ещё предстоит проверить. Если видна только игровая картинка, используйте ручную сверку.
+Если Windows не видит отдельных элементов меню, перейдите к ручной сверке.
 
 ## Ручной вход и пати в GPO
 
-1. Выберите одного лидера и общее направление. [Описание игрового пропуска](https://www.rolimons.com/gamepass/12769541) перечисляет First Sea, Second Sea, Trade Hub и Universe Hub. [Выбор моря](https://gpovalues.com/updates/patch/balance-update-2026-10-16) может сохраняться. Проверьте море в главном меню у всех. Точный порядок экранов в текущей игре не проверялся.
-2. Дождитесь окончания очереди. В каждом окне откройте [Private Servers](https://progameguides.com/roblox/roblox-gpo-private-server-codes-amp-commands/), вставьте приглашение в Server Code и нажмите Enter. Если игра предлагает выбрать сервер, укажите такой же, как у лидера. В Orbit выбор служит общей подсказкой.
-3. После загрузки вручную отметьте, кто вошёл в нужный мир. Отметьте создание пати у лидера. «Сбор пати» покажет, кого ещё нужно пригласить. Сверьте ник каждого участника, скопируйте его при необходимости и отправьте приглашение в игре. После принятия отметьте вступление. Смена направления или кода сбрасывает отметки. Для Trade Hub предусмотрены только отметки входа.
-4. Отдельная [Roblox Party](https://en.help.roblox.com/hc/en-us/articles/32461054421012-Party-FAQ) позволяет выбрать четырёх друзей в Chat → Start Party и использовать Play → Join with Party. Это приглашение в игру. Внутреннюю приватку GPO нужно выбирать в самой игре.
+**Что проверено.** Два игрока вручную вошли на один приватный сервер через **Обычный** и собрали пати в GPO. Приглашение и его принятие выполняются в самой игре.
+
+1. Выберите лидера и общее направление. Оставьте все окна в главном меню до окончания очереди. [Выбор моря](https://gpovalues.com/updates/patch/balance-update-2026-10-16) может сохраняться. Сверьте море во всех окнах.
+2. В каждом окне откройте **Частные серверы / Присоединение друзей**. Введите код в нижнее поле **Код Сервера** и нажмите вне поля, чтобы отправить код. При **INVALID CODE!** проверьте его у владельца сервера.
+3. Для входа в игровой мир выберите **Обычный**. Сверьте море и сервер с лидером в самой игре. Когда лидер и участник окажутся на одном сервере, отметьте **Я на сервере** на обеих карточках в Orbit.
+4. Откройте **Сбор пати**. Для первого приглашения отметки **Я в пати** не нужны. Сверьте настоящий ник участника в игре. Если он совпадает с карточкой, **Сверил → Копировать** скопирует имя без знака @.
+5. В окне лидера внизу экрана GPO откройте **Группа**. Введите ник в поле **Имя пользователя**. Убедитесь, что игра нашла нужного игрока, и нажмите **Пригласить**.
+6. В окне участника нажмите **Принять** справа внизу. У лидера появится сообщение **has joined your party**. Проверьте оба окна. Каждый игрок должен видеть слева полосы второго участника.
+7. Закройте список Orbit. Отметьте **Я в пати** сначала у лидера, затем у вступившего участника. В ручном режиме **Следить за составом** учитывает только ваши отметки. Смена направления или кода их сбрасывает. Для Trade Hub предусмотрены только отметки входа.
+
+Отдельная [Roblox Party](https://en.help.roblox.com/hc/en-us/articles/32461054421012-Party-FAQ) позволяет выбрать четырёх друзей в Chat → Start Party и использовать Play → Join with Party. Это приглашение в игру. Приватный сервер и пати GPO выбираются внутри игры.
 
 Ссылка Roblox не попадает в каталог. Неиспользованное приглашение удаляется через 15 минут. WebView2 может сохранять историю сайта. Orbit держит введённый код GPO в памяти до сброса или выхода. При ручном копировании буфер доступен другим приложениям. Через 30 секунд Orbit пытается очистить собственную копию, если содержимое всё ещё принадлежит ему.
 
@@ -75,13 +84,15 @@
 
 «Экономия фона» действует в пределах сеанса. Лидер и текущее активное окно защищены от групповых ограничений. В обычном режиме фоновое окно может свернуться один раз при переходе к другому участнику. GPO нужно сворачивать вручную. После переноса в другой мир первоначальное подтверждение может пропасть. Отметьте вход и при необходимости выберите «Экономия в игре» для повторного подтверждения окон. Если была изменена привязка процесса или окно заблокировано вручную, групповое разрешение не выдаётся.
 
-Мониторинг, отчёт об ОЗУ и замер в игре используют один набор счётчиков за интервал. В автономном тесте на пять окон приходится пять чтений счётчиков за интервал. Экономия относится к опросу менеджера. Проверки с реальной нагрузкой в GPO и измерения FPS не проводились.
+В preview.8 Orbit реже перерисовывает интерфейс. После отмены запуска свёрнутая страница WebView2 может снова переходить в спящий режим. Мониторинг, отчёт об ОЗУ и замер в игре используют один набор счётчиков за интервал. В автономном тесте на пять окон приходится пять чтений счётчиков за интервал. Изменения касаются нагрузки менеджера. Выигрыш в CPU, ОЗУ и FPS в самой GPO не измерен.
 
 **АФК / Напоминания** доступны после подтверждения запуска группы. Включайте по одному окну или сразу все. Через 15 минут появляется напоминание. «Проверил» запускает новый отсчёт. «Стоп» выключает все напоминания. Потеря привязки отключает напоминание для этого окна. Orbit не имитирует ввод и не предотвращает отключение за бездействие.
 
 При потере окна группа показывает его после двух полных проверок. Повтор обычной игры возможен по отдельной команде только при отсутствии всех Player. Для других маршрутов повтор отключён. [Что показывают замеры и прогноз](performance.md).
 
 ## English
+
+**Версии Player** defaults to Auto. If Roblox switches builds for a specific profile, click its button to choose the build opened by Roblox. Orbit matches the major and minor version of the EXE to the registered Player and verifies the signatures of both the EXE and its adjacent DLL. Duplicate build numbers are excluded. The choice lasts one launch. If the build is no longer available, the launch stops. Roblox updates remain enabled.
 
 This local preview adds a separate queue for two through six selected profiles. [Roblox rules](https://en.help.roblox.com/hc/en-us/articles/56300668614548-Third-Party-Programs-and-Your-Roblox-Account) prohibit third-party multi-instance tools and automatic gameplay. Account restrictions are possible. Stable 1.12.0 remains separate.
 
@@ -91,14 +102,49 @@ Select Grand Piece Online from the arrow beside **Играть** on a single pro
 
 Once the main menu is visible, use **Ферма → Мультизапуск → GPO → Проверить меню GPO**. This read-only check requires a verified connection from this instance of Orbit. It needs no server code and checks the menu only. Success does not establish support for joining a server or inviting players.
 
-GPO is manual by default. The opt-in **Вход + пати** preview attempts to use standard Windows UI Automation controls. Its selectors are experimental assumptions, not recorded GPO controls. No live support has been verified. In **Ники в игре**, correct the per-run player names if needed. Keep the windows visible. The queue checks the previous menu before loading another Player. Missing controls or a mismatch stop the sequence. Continuing after the unsupported-menu warning switches to manual entry.
+GPO is manual by default. Orbit still cannot detect the GPO menu through Windows UI Automation. Use [manual entry and party setup](#manual-gpo-entry-and-party-setup). The opt-in **Вход + пати** experiment requires accessible Windows controls. In **Ники в игре**, correct the per-run player names if needed. Keep the windows visible. The queue checks the previous menu before loading another Player. Missing controls or a mismatch stop the sequence. Continuing after the unsupported-menu warning switches to manual entry.
 
 The experiment needs a named account, a writable Server Code field, a separate join button, world selection, server IDs, explicit party roles and an invitation labelled with the leader’s username. It does not send global input. A provider might activate a window. An action already sent cannot be recalled. Isolated checks use mock responses for five players and inspect an offscreen WPF fixture with simulated writes. They do not prove compatibility with the actual game.
 
 Use **Составы** to save an ordered selection with a game. **Из группы** adds followers to the invitation list. You can also add exact external usernames. A nonempty list limits invitations to enabled entries. An empty list uses the one-time local group flow. Local acceptance requires the selected leader. External players respond for themselves. Turning a recipient off and on preserves a pending invitation. Only a confirmed return followed by a new absence allows another invitation. **Остановить контроль** ends observation without closing Player.
 
-In manual mode the GPO destination is a shared reminder. Server entry, invitations and acceptance happen in the game. Confirm who arrived and joined on the cards. The assistant sorts the outstanding invitations. The server code stays in memory until cleared or Orbit exits. Other programs can read copied values. WebView2 may retain invitation URLs in browser history.
+### Manual GPO entry and party setup
+
+Two players manually joined the same private server through **Обычный** and formed a GPO party. Send and accept the invitation inside the game.
+
+1. Keep all clients in the main menu until the queue finishes. Check the selected sea in each window.
+2. Open **Частные серверы / Присоединение друзей** in each window. Enter the code in the lower **Код Сервера** field and click outside it to submit. If **INVALID CODE!** appears, verify the code with the server owner.
+3. Choose **Обычный** to enter the game world. Check the sea and server against the leader's. Mark **Я на сервере** for the leader and recipient in Orbit.
+4. Open **Сбор пати**. The first invitation requires no party membership marks. Check the exact username in the game. If it matches the card, choose **Сверил → Копировать** to copy it without the @ sign.
+5. In the leader's GPO window, open **Группа** at the bottom of the screen. Enter the username in **Имя пользователя**. Check that the game found the right player and choose **Пригласить**.
+6. In the recipient's window, choose **Принять** at the bottom right. The leader should see a message ending in **has joined your party**. Check both windows. Each player should see the other player's status bars on the left.
+7. Close the Orbit list. Mark **Я в пати** for the leader first, then for the member. Manual tracking uses only your marks. Changing the code or destination clears them. Trade Hub tracks arrivals only. Roblox Party is separate from the GPO party.
+
+The server code stays in memory until cleared or Orbit exits. Other programs can read copied values. After 30 seconds, Orbit tries to clear its own clipboard entry if it has not changed. WebView2 may retain invitation URLs in browser history.
+
+### Performance and reminders
+
+Preview.8 reduces unnecessary Orbit redraws and allows a minimized WebView2 page to sleep after a cancelled launch.
 
 Optional background savings protect the leader and foreground window. Minimize GPO windows yourself. After a world transfer, confirm the new arrivals and use **Экономия в игре** if needed. The isolated suite checks synthetic five-window counters and queue decisions. It does not measure live GPO CPU, RAM or FPS.
 
 AFK reminders are opt-in per verified group window. The 15-minute timer only prompts you to check the game. It does not generate input or prevent disconnection. Recovery requires two reliable observations, no running Player and an explicit single-profile action for an ordinary game. Private and GPO routes cannot be replayed automatically.
+
+
+Сравнение нагрузки группы (3–6 окон)
+------------------------------------
+
+В разделе «Окна Player» выберите «Сравнить группу». Для GPO сначала проверьте мир в игре и отметьте «Я на сервере» у каждого участника. За 12 секунд вернитесь к лидеру и оставьте его в фокусе на 30 секунд. Измените один параметр фона и в течение пяти минут нажмите «Начать B». Повторите замер в той же сцене. Сравнение не меняет окна и настройки. Частная ОЗУ отражает резидентные страницы, commit — объём выделенной памяти. Сумма рабочих наборов может учитывать общие страницы несколько раз.
+
+Group comparison (3–6 players)
+------------------------------
+
+Choose «Окна Player» → «Сравнить группу». In GPO, first verify the world and mark each arrival manually. Return to the leader within 12 seconds and keep it focused for 30 seconds. Change one background setting, choose «Начать B» within five minutes and repeat in the same scene. This comparison never controls windows. Private working set measures resident memory. Commit measures allocated memory. Summed working sets may double-count shared pages.
+
+
+Интервал 90 с / Group spacing
+------------------------------
+
+Опция «Интервал 90 с» в мультизапуске оставляет минимум 90 секунд от запуска Player до открытия страницы следующей карточки. Она выключена по умолчанию и действует до закрытия Orbit. Запуск всё равно ждёт подтверждения подключения и запаса ресурсов. При ошибке 429 дождитесь снятия ограничения. Orbit не повторяет запрос автоматически.
+
+Enable «Интервал 90 с» to leave at least 90 seconds between starting a Player and opening the next group page. This setting defaults to off and lasts until Orbit exits. Connection and resource checks still apply. Wait for the service to lift a 429 rate limit. Orbit will not retry automatically.

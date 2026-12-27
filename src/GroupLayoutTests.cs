@@ -84,7 +84,7 @@ partial class Orbit {
                 Check(issue=="",test+" controls fit without clipping or overlap "+issue);
                 var enabled=top.Concat(bottom).Where(b=>b.IsEnabled&&b.IsHitTestVisible).Select(GroupControlLabel).ToArray();
                 Check(new[]{"Сменить игру","Запустить  ·  6","К лидеру","Приватка","GPO","Сменить лидера",
-                    "Ввести код","Сбор пати","Составы","В игре","Скины аккаунтов","Экономия фона"}.All(n=>enabled.Contains(n))&&
+                    "Ввести код","Сбор пати","Составы","В игре","Скины аккаунтов","Экономия фона","Интервал 90 с","Версии Player"}.All(n=>enabled.Contains(n))&&
                     enabled.Count(n=>n=="Играть")==GroupLimit&&enabled.Count(n=>n.StartsWith("Убрать @"))==GroupLimit&&
                     enabled.Any(n=>n.StartsWith("Свернуть Orbit")),test+" group, game, profile, and footer actions are available");
                 Check(fiveTiles.All(t=>TestTree<TextBlock>(t.Frame).Any(label=>label.IsVisible&&
@@ -97,6 +97,14 @@ partial class Orbit {
                     bottom.Any(b=>GroupControlLabel(b)=="Включить все"&&GroupBounds(b,scroll).Bottom<=scroll.ActualHeight+2&&
                         GroupBounds(b,scroll).Top>=-2),test+" can reach the last action row by scrolling");
             }
+            root.Width=980;root.Height=580;
+            await Task.Delay(90);UpdateLayout();UpdateLayout();
+            var compact=TestTree<ButtonBase>(cards).Where(b=>b.IsVisible).ToArray();
+            var footer=compact.Where(b=>new[]{"Экономия фона","Интервал 90 с","Составы","Замер в игре","В игре"}.Contains(GroupControlLabel(b))||
+                GroupControlLabel(b).StartsWith("Свернуть Orbit")).ToArray();
+            string compactIssue=GroupClipping(cards,footer);
+            Check(footer.Length==6&&compactIssue==""&&scroll.ExtentWidth<=scroll.ViewportWidth+2,
+                "At 980 DIP the launch interval wraps without covering group actions "+compactIssue);
             Check(plan==null&&sessions.Count==0&&seen.Count==0&&!IsActive,"Layout test never opens or activates a session");
         }finally{
             root.Width=oldWidth;root.Height=oldHeight;

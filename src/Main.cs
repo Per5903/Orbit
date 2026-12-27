@@ -485,9 +485,13 @@ partial class Orbit : Ui {
             b.OnPlayerRequest+=delegate{WatchLaunch(b,p.Key);};
             b.Closed+=delegate{sessions.Remove(p.Key);WakeQueue();if(IsVisible&&plan==null)Draw();};
             if(planned&&plan!=null&&plan.Fast){
-                if(plan.GroupRun)b.Party=plan.Session;
+                if(plan.GroupRun){
+                    b.Party=plan.Session;
+                    if(b.Party!=null)b.RequestedBuild=b.Party.BuildFor(p.Key);
+                }
                 if(!GuidedMember(plan))b.PrepareNative(plan.Place);
                 b.Dispatched+=(id,key)=>{
+                    if(plan!=null&&plan.GroupRun&&plan.Opened==b)plan.LastGroupLaunch=elapsed.Elapsed.TotalSeconds;
                     if(flight.Active&&flight.Owner==p.Key){
                         flight.NativeId=id;flight.NativeKey=key;flight.WindowTimeout=55;
                     }

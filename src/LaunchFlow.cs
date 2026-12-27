@@ -236,6 +236,14 @@ partial class Orbit {
         resourceWaitStop=QueueWaitMessage(reason+". Для повторной проверки нажмите «Продолжить».");
         StopDirect(run,"resource-wait",resourceWaitStop,reveal);
     }
+    const int GroupSpacing=90;
+    static int RemainingSpacing(bool enabled,int index,double previous,double now){
+        if(!enabled||index<=0)return 0;
+        return (int)Math.Ceiling(Math.Max(0,GroupSpacing-Math.Max(0,now-previous)));
+    }
+    int GroupDelay(Journey run){
+        return RemainingSpacing(run.GroupRun&&run.Spaced,run.Index,run.LastGroupLaunch,elapsed.Elapsed.TotalSeconds);
+    }
     async void ContinueWhenReady(Journey run){
         if(waitingForNext==run)return;
         waitingForNext=run;
@@ -257,6 +265,8 @@ partial class Orbit {
                     continue;
                 }
                 string why=HoldLaunch(sessions.Count,true,true);
+                int delay=GroupDelay(run);
+                if(why==""&&delay>0)why="Интервал группы · до следующего запуска "+delay+" с";
                 if(run.Fast&&why==""&&stableLaunchSamples<3)why="Ждём 3 стабильных замера CPU перед следующим Player";
                 if(why==""&&!JourneyHold){
                     ContinueJourney();return;

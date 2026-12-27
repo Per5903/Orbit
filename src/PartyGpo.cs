@@ -66,7 +66,9 @@ partial class Orbit {
         public bool MarkTeam(string owner,string key,string leader){
             if(!Bound(owner,key)||!OnServer(owner)||!OnServer(leader)||Target==GpoTarget.TradeHub)return false;
             if(owner!=leader&&!InTeam(leader))return false;
-            ForgetInvitation(owner,leader);
+            // The first invite may precede the leader's membership mark. Only
+            // leaving the party invalidates all of the leader's pending invites.
+            if(owner!=leader||InTeam(leader))ForgetInvitation(owner,leader);
             if(!team.Add(owner)){
                 if(owner==leader)team.Clear();else team.Remove(owner);
             }
@@ -80,8 +82,11 @@ partial class Orbit {
         if(LobbyBusy)return "Можно остановить автовход в любой момент. Уже отправленные действия не отменяются.";
         if(gpoGroup.Watching)return WatchHint(Roster(data),gpoGroup);
         if(lobbyMode!=LobbyMode.Off)return "Для одной группы. Сверьте ники с игрой. Если меню не поддерживает управление через Windows, Orbit остановится.";
-        return "Private Servers  →  Server Code  →  Enter. Выберите "+(gpoGroup.Target==GpoTarget.InGame?
-            "один сервер для всех":GpoTargetLabel()+" во всех окнах")+". Вход и пати отмечайте вручную.";
+        string destination=gpoGroup.Target==GpoTarget.TradeHub||gpoGroup.Target==GpoTarget.UniverseHub?
+            "Сверьте "+GpoTargetLabel()+" и сервер во всех окнах.":
+            "Для входа в мир выберите «Обычный». Сверьте море и сервер во всех окнах.";
+        return "«Частные серверы / Присоединение друзей» → нижнее поле «Код Сервера». "+
+            "Введите код и нажмите вне поля. INVALID CODE! означает, что код неверный. "+destination;
     }
     void ChooseGpoTarget(){
         if(PlayingBusy()||partyRoute!=PartyRoute.Gpo)return;
@@ -133,14 +138,15 @@ partial class Orbit {
         var leader=Roster(data).First();
         var button=Btn(arrived?"✓ На сервере":"Я на сервере",()=>MarkGpo(p,key,false),arrived?"#1D433D":"#403762",arrived?Mint:White);
         button.FontSize=12;button.Padding=new Thickness(2,5,2,5);
-        button.ToolTip="Личная отметка входа в выбранный мир GPO. Нажмите повторно для отмены.";
+        button.ToolTip="После загрузки мира GPO сверьте сервер с лидером. Нажмите повторно, чтобы снять отметку.";
         Gap(body,button,5);
         if(gpoGroup.Target==GpoTarget.TradeHub)return;
-        var party=Btn(joined?"✓ В пати":leader.Key==p.Key?"Пати создано":"Я в пати",()=>MarkGpo(p,key,true),joined?"#1D433D":Line,joined?Mint:White);
+        var party=Btn(joined?"✓ В пати":"Я в пати",()=>MarkGpo(p,key,true),joined?"#1D433D":Line,joined?Mint:White);
         party.FontSize=12;party.Padding=new Thickness(2,5,2,5);
         party.IsEnabled=arrived&&(leader.Key==p.Key||gpoGroup.InTeam(leader.Key));
-        party.ToolTip=joined?"После выхода нажмите, чтобы снять отметку. Участник снова появится в списке приглашений.":
-            "Отметьте создание пати у лидера, затем принятие приглашения у остальных.";
+        party.ToolTip=joined?(leader.Key==p.Key?"Нажатие снимет отметки пати у всей группы.":
+            "После выхода нажмите, чтобы снять отметку. Участник снова появится в списке приглашений."):
+            "После принятия приглашения сверьте состав в GPO. Отметьте сначала лидера, затем участника.";
         Gap(body,party,5);
     }
 }

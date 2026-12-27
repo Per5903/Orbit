@@ -45,7 +45,10 @@ partial class Orbit {
         }
         var choose=Btn("Сменить лидера",ChangePartyLeader,Line,"#D8CEFF");
         choose.FontSize=13;choose.IsEnabled=editable&&roster.Count>1&&partyMembers.Count==0&&!gpoGroup.Active;
-        var controls=Split(routeRow,choose);Gap(top,controls,10);
+        var versions=Btn(partyBuilds.Count==0?"Версии Player":"Версии · "+partyBuilds.Count,SelectPartyBuilds,Line,"#D8CEFF");
+        versions.FontSize=13;versions.IsEnabled=choose.IsEnabled&&seen.Count==0;
+        versions.ToolTip="Выбор установленной сборки на один запуск, если Roblox обновляется при смене аккаунта.";
+        var controls=Split(routeRow,Row(versions,choose));Gap(top,controls,10);
         if(partyRoute==PartyRoute.Gpo){
             PartyCodeButtons(top);
             if(!gpoGroup.Active&&seen.Count==1)SingleMenuPanel(top);

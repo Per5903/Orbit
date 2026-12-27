@@ -77,7 +77,7 @@ partial class Orbit {
         }
         if(alert)notice.Text="АФК   ·   Проверьте игру в окнах группы. Ожидают проверки   "+idleDue;
         else if(lost)notice.Text="Напоминания для неподтверждённых окон отключены.";
-        if(idleRepaint!=null)idleRepaint();
+        if(idleRepaint!=null&&tab==FiveTab&&(testingMode||WindowState!=WindowState.Minimized))idleRepaint();
     }
     void IdlePanel(StackPanel host){
         var panel=new StackPanel();
@@ -104,18 +104,23 @@ partial class Orbit {
                 UpdateReminders();item.Set(value,elapsed.Elapsed.TotalSeconds);UpdateReminders();
             };
             refresh.Add(delegate{
-                toggle.IsEnabled=!item.Revoked;toggle.IsChecked=item.Enabled;
-                reset.IsEnabled=item.Enabled;
-                status.Text=item.Caption(elapsed.Elapsed.TotalSeconds);
-                status.Foreground=B(item.Alerted?"#FFC297":item.Enabled?Mint:Muted);
+                if(toggle.IsEnabled==item.Revoked)toggle.IsEnabled=!item.Revoked;
+                if(toggle.IsChecked!=item.Enabled)toggle.IsChecked=item.Enabled;
+                if(reset.IsEnabled!=item.Enabled)reset.IsEnabled=item.Enabled;
+                string caption=item.Caption(elapsed.Elapsed.TotalSeconds);
+                if(status.Text!=caption)status.Text=caption;
+                var color=B(item.Alerted?"#FFC297":item.Enabled?Mint:Muted);
+                if(status.Foreground!=color)status.Foreground=color;
             });
             Gap(panel,Split(toggle,Row(status,reset)),6);
         }
         idleRepaint=delegate{
             int available=reminders.Count(x=>!x.Revoked),on=reminders.Count(x=>x.Enabled);
-            summary.Text=available==0?"Доступны после подтверждённого запуска группы":
+            string caption=available==0?"Доступны после подтверждённого запуска группы":
                 "Включено   "+on+" / "+available+(idleDue>0?"      Проверьте   "+idleDue:"");
-            all.IsEnabled=on<available;stop.IsEnabled=on>0;
+            if(summary.Text!=caption)summary.Text=caption;
+            if(all.IsEnabled!=(on<available))all.IsEnabled=on<available;
+            if(stop.IsEnabled!=(on>0))stop.IsEnabled=on>0;
             foreach(var draw in refresh)draw();
         };
         idleRepaint();

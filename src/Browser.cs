@@ -12,6 +12,9 @@ partial class Browser : Ui {
     string destination;
     PlayerTarget nativeTarget;
     internal PartySession Party;
+    internal Version RequestedBuild;
+    string PublisherIssue {get{return RequestedBuild==null?"Не удалось проверить издателя Roblox Player.":
+        "Выбранная сборка Player недоступна или не прошла проверку. Проверьте версии перед новым запуском.";}}
     bool directIntent,cancelledIntent;
     string requestedPlace="";
     public string DirectResult {get;private set;}
@@ -40,7 +43,11 @@ partial class Browser : Ui {
         directIntent=true;requestedPlace=id;RefreshBrowserTools();
         StartInPlayer();
     }
+    // A minimized launch needs a live page only until its intent is cancelled.
+    // Keep Quiet itself intact so the queue can still close or reveal the page.
+    bool KeepLaunchAwake {get{return quietPlayer&&!cancelledIntent;}}
     public void CancelAuto(){
+        bool wasLaunching=KeepLaunchAwake;
         cancelledIntent=true;
         directIntent=false;
         if(DirectResult==GameUnavailable){
@@ -50,6 +57,7 @@ partial class Browser : Ui {
         }else Status.Text="Запуск отменён. Для нового запуска закройте эту страницу и снова выберите игру.";
         RefreshBrowserTools();
         if(nativeTarget!=null){nativeTarget.Dispose();nativeTarget=null;}
+        if(wasLaunching)RecheckHiddenPage();
     }
     public event Action OnPlayerRequest,Paused,RateLimited;
     public Func<string> AuthorizePlayer;
@@ -193,7 +201,7 @@ partial class Browser : Ui {
     // Navigation can wake WebView2 without a WPF StateChanged event. Defer
     // browser calls until the navigation/verification callback has returned.
     void RecheckHiddenPage(){
-        if(released||quietPlayer||WindowState!=WindowState.Minimized)return;
+        if(released||KeepLaunchAwake||WindowState!=WindowState.Minimized)return;
         Dispatcher.BeginInvoke(new Action(async delegate{
             if(!released&&WindowState==WindowState.Minimized)await OptimizeWeb();
         }));
@@ -207,7 +215,7 @@ partial class Browser : Ui {
     }
     async Task OptimizeWeb(bool idleHome=false){
         if(homeDelay!=null)homeDelay.Stop();
-        if(released||quietPlayer)return;
+        if(released||KeepLaunchAwake)return;
         int now=++visibilityVersion;
         bool hidden=WindowState==WindowState.Minimized;
         View.Visibility=hidden?Visibility.Hidden:Visibility.Visible;
@@ -266,10 +274,10 @@ partial class Browser : Ui {
     async Task Initialize(){
         try{
             if(directIntent&&fixture==null){
-                var verified=await Task.Run(()=>PlayerTarget.Find());
+                var verified=await Task.Run(()=>PlayerTarget.Find(RequestedBuild));
                 if(released||!directIntent){if(verified!=null)verified.Dispose();return;}
                 if(verified==null){
-                    DirectResult="publisher";Status.Text="Не удалось проверить издателя Roblox Player.";
+                    DirectResult="publisher";Status.Text=PublisherIssue;
                     RevealPage();return;
                 }
                 nativeTarget=verified;
@@ -359,8 +367,8 @@ partial class Browser : Ui {
                     }
                     if(!PlayerTarget.SingleProtocolArgument(e.Uri)){DirectResult="player-format";Status.Text="Неизвестный формат ссылки Player.";RevealPage();return;}
                     // Direct play pre-validates a publisher. A manual Play needs the same check.
-                    if(nativeTarget==null)nativeTarget=PlayerTarget.Find();
-                    if(nativeTarget==null){DirectResult="publisher";Status.Text="Не удалось проверить издателя Roblox Player.";RevealPage();return;}
+                    if(nativeTarget==null)nativeTarget=PlayerTarget.Find(RequestedBuild);
+                    if(nativeTarget==null){DirectResult="publisher";Status.Text=PublisherIssue;RevealPage();return;}
                     using(var verified=nativeTarget){
                         nativeTarget=null;
                         string why=AuthorizePlayer!=null?AuthorizePlayer():"Запуск недоступен";

@@ -8,7 +8,7 @@ partial class Orbit {
     enum PartyRoute { Game, Leader, Invite, Gpo }
     PartyRoute partyRoute;
     string partyLeaderName="",partyLink="";
-    bool partyEconomy;
+    bool partyEconomy,spaceGroup;
     double partyLinkTime;
     const int InviteTtl=900;
 
@@ -28,7 +28,7 @@ partial class Orbit {
         WriteFive(copy);ClearPartySettings();
     }
     void ClearPartySettings(){
-        partyLink=partyLeaderName="";partyLinkTime=0;
+        partyBuilds.Clear();partyLink=partyLeaderName="";partyLinkTime=0;
         ForgetLobby();partyRoute=PartyRoute.Game;ResetPartyCode();gpoGroup.Clear();
     }
     static Journey BuildParty(List<Profile> list,string place,PartyRoute route,string leaderNick,string link,bool eco){
@@ -93,8 +93,12 @@ partial class Orbit {
         string why=HoldLaunch(0,false);
         if(why!=""){notice.Text=why;return;}
         string selection=String.Join(", ",list.Select(p=>"@"+original.Actual(p.Key)));
-        string caution="Roblox запрещает запуск нескольких клиентов на одном устройстве сторонними программами. Возможны ограничения аккаунтов.\n\n";
         var choice=run.GroupEco?"Экономия разрешена только для новых фоновых окон группы. Лидер защищён.":"Параметры оптимизации останутся прежними.";
+        run.Spaced=spaceGroup;
+        if(run.Spaced)choice+="\nМежду запусками не менее "+GroupSpacing+" с. При ошибке очередь остановится.";
+        var selected=SelectedBuilds(list,partyBuilds);
+        foreach(var member in list)if(selected.ContainsKey(member.Key))
+            choice+="\n@"+member.Name+"   ·   Player "+selected[member.Key];
         if(run.Route==PartyRoute.Gpo&&lobbyMode!=LobbyMode.Off){
             choice+="\n\n"+LobbyTitle(lobbyMode)+"   ·   "+GpoTargetLabel()+
                 ". Orbit передаст код в поля Server Code только выбранных окон и сверит ID сервера."+
@@ -106,7 +110,7 @@ partial class Orbit {
                     "\nПо одному приглашению до подтверждения вступления. Повтор возможен только после выхода из пати.";
             }
         }
-        if(!Confirm(caution+PlaceLabel(data,run.Place)+"\n"+selection+"\n\n"+choice+"\n\nЗапустить группу?"))return;
+        if(!Confirm(PlaceLabel(data,run.Place)+"   ·   "+list.Count+"\n"+selection+"\n\n"+choice+"\n\nЗапустить группу?"))return;
         // A modal dialog pumps messages. Re-evaluate the whole precondition after confirmation.
         ForgetExpiredInvite();
         UpdatePlayers();
@@ -119,7 +123,7 @@ partial class Orbit {
         why=HoldLaunch(0,false);
         if(why!=""){notice.Text=why;return;}
         try{
-            run.Session=PartySession.Open(list.Count);
+            run.Session=PartySession.Open(list.Count,selected);partyBuilds.Clear();
             plan=run;partyLink="";partyLinkTime=0;
             ClearPreviousMembers();gpoGroup.Start();lobbyStatus="";
             lobbyNames=run.Route==PartyRoute.Gpo?original:null;

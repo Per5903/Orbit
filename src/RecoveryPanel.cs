@@ -155,7 +155,8 @@ partial class Orbit {
         if(tab!=FiveTab||recoveryRows==null||closedApp)return;
         var group=recovery;
         if(group==null||!group.Slots.Any(s=>s.Lost)){
-            recoveryRows.Children.Clear();recoveryPaint=null;return;
+            if(recoveryRows.Children.Count!=0)recoveryRows.Children.Clear();
+            recoveryPaint=null;return;
         }
         string hold=RecoveryHold(group);
         var lost=group.Slots.Where(s=>s.Lost).ToArray();

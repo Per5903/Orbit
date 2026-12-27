@@ -72,6 +72,11 @@ partial class Orbit {
             Check(!Players.LaunchAllowed(true,2)&&!PartySession.Matches(true,0,0,5,new string[0],new[]{"1-3","2-4"})&&
                 !PartySession.Matches(true,2,0,5,new string[0],new string[0])&&
                 !PartySession.Matches(false,0,0,5,new string[0],new string[0]),"Two pre-existing windows, a tray process or an incomplete snapshot stop group creation");
+            Check(PartySession.ConsistentStart(true,true)&&PartySession.ConsistentStart(false,false)&&
+                !PartySession.ConsistentStart(false,true)&&!PartySession.ConsistentStart(true,false),
+                "A complete marker pair is consistent, a single leftover is not");
+            Check(!Players.LaunchAllowed(false,0)&&!Players.LaunchAllowed(true,1)&&Players.LaunchAllowed(true,0),
+                "Any running Player or incomplete inventory still vetoes a fresh session");
             var formed=new List<string>();var request=new LaunchFlight();
             for(int i=0;i<5;i++){
                 string[] before=formed.ToArray();string next=(500+i)+"-"+(9000+i);

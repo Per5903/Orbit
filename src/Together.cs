@@ -23,7 +23,8 @@ partial class Orbit {
         public PartySession Session;
         public PartyRoute Route;
         public bool GroupRun {get{return Five&&!Solo&&Steps!=null&&Steps.Count>=2;}}
-        public bool GroupEco;
+        public bool GroupEco,Spaced;
+        public double LastGroupLaunch;
         public string[] Expected;
         public Step Current {get{return Steps[Index];}}
     }
@@ -177,7 +178,7 @@ partial class Orbit {
         if(run.Opened!=null&&run.Opened.IsVisible){
             run.Opened.WindowState=WindowState.Normal;run.Opened.Activate();return;
         }
-        if(NeedsLobbyCheck(run)){ContinueWhenReady(run);return;}
+        if(NeedsLobbyCheck(run)||GroupDelay(run)>0){ContinueWhenReady(run);return;}
         var s=run.Current;
         if(!data.Profiles.Contains(s.Account)){EndJourney(false);Warn("Профиль недоступен. Выберите аккаунты заново.");return;}
         UpdatePlayers();
@@ -274,7 +275,7 @@ partial class Orbit {
         if(run!=null&&run.GroupRun){
             if(tab=="Вместе")Navigate(FiveTab);
             notice.Text=!complete?"Мультизапуск остановлен. Открытые игры сохранены.":run.Route==PartyRoute.Gpo?
-                "Меню GPO открыты. Введите код в Private Servers и сверьте сервер у каждого участника.":
+                "Меню GPO открыты. Заполните нижнее поле «Код Сервера», нажмите вне поля и для игры выберите «Обычный».":
                 "Подключено к игре   "+run.Steps.Count+". Сверьте сервер в игре.";
             if(run.AutoHidden&&WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         }else if(run!=null&&run.Solo&&complete){

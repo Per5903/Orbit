@@ -232,7 +232,8 @@ partial class Orbit {
         compareButton.ToolTip="Сравнить фон для одного или двух разрешённых окон одной игры. Подождите 15 секунд после подтверждения подключения в Orbit.";
         var actions=Row();
         if(lastComparison!="")actions.Children.Add(PlayButton("CSV",SaveTrialCopy));
-        if(comparison!=null||TrialCount(seen.Count))actions.Children.Add(compareButton);
+        if(groupTrial!=null||comparison==null&&GroupTrialCount(seen.Count))GroupTrialActions(actions);
+        else if(comparison!=null||TrialCount(seen.Count))actions.Children.Add(compareButton);
         if(comparisonSummary!="")Gap(cards,Framed(Wrapped(comparisonSummary,13,"#DAD3FE"),"#211F32",14,12,"#393357"),0,12);
         if(seen.Count>0)actions.Children.Add(IconButton("\uE80A","Расположить окна",delegate{if(!testingMode)LayoutDialog();},Line,White));
         foreach(FrameworkElement item in actions.Children)item.Margin=new Thickness(8,0,0,0);

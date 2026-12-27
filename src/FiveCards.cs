@@ -138,9 +138,14 @@ partial class Orbit {
             if(key!=null)opened++;
             var sample=new PlayReading();
             bool reading=key!=null&&playReadings.TryGetValue(key,out sample);
-            tile.Cpu.Text=reading&&sample.Cpu>=0?sample.Cpu.ToString("0.0")+"%":key==null?"—":"…";
-            tile.Memory.Text=reading?GB(sample.PrivateMB??sample.MemoryMB):key==null?"—":"…";
-            tile.Memory.ToolTip=reading?sample.MemoryHint:null;
+            // A focus change and a regular monitor tick may carry the same
+            // values. Avoid setting unchanged WPF properties on all six cards.
+            string cpu=reading&&sample.Cpu>=0?sample.Cpu.ToString("0.0")+"%":key==null?"—":"…";
+            string memory=reading?GB(sample.PrivateMB??sample.MemoryMB):key==null?"—":"…";
+            string hint=reading?sample.MemoryHint:null;
+            if(tile.Cpu.Text!=cpu)tile.Cpu.Text=cpu;
+            if(tile.Memory.Text!=memory)tile.Memory.Text=memory;
+            if(!Object.Equals(tile.Memory.ToolTip,hint))tile.Memory.ToolTip=hint;
             bool lost=key!=null&&ServerLost(key);
             bool online=!lost&&key!=null&&ServerConfirmed(key);
             if(online)connected++;
@@ -157,18 +162,23 @@ partial class Orbit {
                 lost=false;online=gpoGroup.OnServer(p.Key);
             }
             string color=unavailable?"#FFD398":lost?"#FFA7AE":online?Mint:active?"#D1BEFF":key!=null?"#FFD398":Muted;
-            tile.State.Text=text;
-            tile.State.Foreground=B(color);
-            tile.Indicator.Background=B(color);
-            tile.Frame.BorderBrush=B(lost?"#86434F":active?"#9B7DF4":front?"#54C5AA":online?"#2D615B":"#2D303D");
-            tile.Frame.Background=B(lost?"#2A1D29":active?"#29213F":online?"#152625":PanelBg);
+            var accent=B(color);
+            var border=B(lost?"#86434F":active?"#9B7DF4":front?"#54C5AA":online?"#2D615B":"#2D303D");
+            var fill=B(lost?"#2A1D29":active?"#29213F":online?"#152625":PanelBg);
+            if(tile.State.Text!=text)tile.State.Text=text;
+            if(tile.State.Foreground!=accent)tile.State.Foreground=accent;
+            if(tile.Indicator.Background!=accent)tile.Indicator.Background=accent;
+            if(tile.Frame.BorderBrush!=border)tile.Frame.BorderBrush=border;
+            if(tile.Frame.Background!=fill)tile.Frame.Background=fill;
             SiteGame timed;
             string timing=key!=null&&goodSnapshot&&gameLinks.TryGetValue(key,out timed)&&timed.NativeIdentity==key&&timed.Timing!=null?
                 "\n"+timed.Timing.Describe():"";
-            tile.State.ToolTip=unavailable?UnavailableNotice(run.Place):key==null?text:text+"  ·  PID "+seen[key]+timing;
+            string stateHint=unavailable?UnavailableNotice(run.Place):key==null?text:text+"  ·  PID "+seen[key]+timing;
+            if(!Object.Equals(tile.State.ToolTip,stateHint))tile.State.ToolTip=stateHint;
         }
-        sub.Text="Выбрано   "+fiveTiles.Count+" / "+GroupLimit+"      ·      Открыто окон   "+opened+
+        string summary="Выбрано   "+fiveTiles.Count+" / "+GroupLimit+"      ·      Открыто окон   "+opened+
             (partyRoute==PartyRoute.Gpo?"      ·      Отметки входа   "+gpoGroup.Arrived+
                 (gpoGroup.Target==GpoTarget.TradeHub?"":"      ·      В пати   "+gpoGroup.PartyCount):"      ·      В игре   "+connected);
+        if(sub.Text!=summary)sub.Text=summary;
     }
 }

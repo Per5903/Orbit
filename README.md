@@ -1,12 +1,20 @@
 # Orbit
 
-**1.13.0-preview.5** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
+**1.13.0-preview.8** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
 
-Выберите 2–6 карточек в **Аккаунтах** и нажмите **Мультизапуск**. Кнопка **Составы** сохраняет порядок, лидера и игру. В профиле **Запуск** показывает выбранную игру для следующего входа. Для GPO добавлен список точных @ников с отдельными выключателями. **Работа в живой игре пока не подтверждена.**
+Выберите 2–6 карточек в **Аккаунтах** и нажмите **Мультизапуск**. Кнопка **Составы** сохраняет порядок, лидера и игру. В профиле **Запуск** показывает выбранную игру для следующего входа.
+
+В preview.8 Orbit реже перерисовывает интерфейс и после отмены запуска может приостановить свёрнутую страницу WebView2.
+
+**GPO.** Два игрока [вручную вошли на один приватный сервер и собрали пати](docs/party.md#ручной-вход-и-пати-в-gpo). В меню **Группа** лидер находит участника по нику и нажимает **Пригласить**. Участник нажимает **Принять** справа внизу. После вступления каждый видит слева полосы второго игрока. Orbit пока не распознаёт меню GPO автоматически.
 
 В этой версии можно выбрать Grand Piece Online из карточки и проверить меню на одном клиенте. Orbit проверяет подписи Player EXE и DLL. Если зарегистрированный Player не прошёл проверку, Orbit выберет другую установку только при наличии ровно одной проверенной альтернативы. Реестр Windows не меняется.
 
-Select 2–6 cards and choose **Мультизапуск**. The first card leads the group. **Составы** saves the order and game. **Запуск** indicates the next launch destination. GPO party controls support multiple exact usernames and individual switches in the local test environment. Live compatibility is unverified.
+Select 2–6 cards and choose **Мультизапуск**. The first card leads the group. **Составы** saves the order and game. **Запуск** indicates the next launch destination.
+
+Preview.8 reduces unnecessary redraws and allows a minimized WebView2 page to sleep after a cancelled launch.
+
+**GPO.** Two players [manually joined the same private server and formed a party](docs/party.md#manual-gpo-entry-and-party-setup). In **Группа**, the leader finds the player by username and selects **Пригласить**. The recipient selects **Принять** at the bottom right. Each player then sees the other player's status bars on the left. Orbit still cannot detect the GPO menu automatically.
 
 This preview adds a single-client menu check and a Grand Piece Online shortcut. It verifies both Player files and requires a unique verified alternative if the registered installation fails validation. It leaves Windows protocol settings unchanged.
 
@@ -117,3 +125,14 @@ The build uses the .NET Framework C# compiler, restores Microsoft.Web.WebView2 1
 Use `-FullTest` to include the local WebView2 fixture and timing suite. Tests run separately from the live catalog and never start Roblox. WebView2 Runtime is needed for the full suite. Generated screenshots, test logs and reports are local artifacts.
 
 [Contributing](CONTRIBUTING.md) · [Release history](CHANGELOG.md) · [Third-party notices](THIRD_PARTY.md)
+
+
+Сравнение нагрузки группы (3–6 окон)
+------------------------------------
+
+В разделе «Окна Player» выберите «Сравнить группу». Для GPO сначала проверьте мир в игре и отметьте «Я на сервере» у каждого участника. За 12 секунд вернитесь к лидеру и оставьте его в фокусе на 30 секунд. Измените один параметр фона и в течение пяти минут нажмите «Начать B». Повторите замер в той же сцене. Сравнение не меняет окна и настройки. Частная ОЗУ отражает резидентные страницы, commit — объём выделенной памяти. Сумма рабочих наборов может учитывать общие страницы несколько раз.
+
+Group comparison (3–6 players)
+------------------------------
+
+Choose «Окна Player» → «Сравнить группу». In GPO, first verify the world and mark each arrival manually. Return to the leader within 12 seconds and keep it focused for 30 seconds. Change one background setting, choose «Начать B» within five minutes and repeat in the same scene. This comparison never controls windows. Private working set measures resident memory. Commit measures allocated memory. Summed working sets may double-count shared pages.

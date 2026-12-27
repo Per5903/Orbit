@@ -13,7 +13,9 @@ partial class Orbit {
         if(!group.OnServer(member))return InviteStage.Waiting;
         if(group.Target==GpoTarget.TradeHub)return InviteStage.Trading;
         if(group.InTeam(member))return InviteStage.Joined;
-        return group.OnServer(leader)&&group.InTeam(leader)?InviteStage.Ready:InviteStage.NeedLeader;
+        // A first manual invitation needs both players on the server. It is
+        // not evidence that either player has entered the party.
+        return group.OnServer(leader)?InviteStage.Ready:InviteStage.NeedLeader;
     }
     static List<Profile> GpoQueue(List<Profile> roster,GpoGroup group){
         // Keep the user's slot order within each section. Never enqueue the leader.
@@ -49,16 +51,18 @@ partial class Orbit {
     void GpoInviteList(){
         var roster=Roster(data);
         var target=gpoGroup.Target;
-        var form=new Form(this,"Сбор пати","После автовхода или ручного запуска список обновляется по вашим отметкам. Проверьте состав в игре и отправьте приглашение вручную.");
+        var form=new Form(this,"Сбор пати",target==GpoTarget.TradeHub?"В Trade Hub отмечайте только вход на сервер.":
+            "В окне лидера внизу экрана GPO откройте «Группа» → «Имя пользователя» → «Пригласить». Orbit показывает ваши отметки.");
         form.Width=574;
         var result=Wrapped(Isolated?"В демо копирование отключено.":"Сверьте @ник в самой игре. Если подпись отличается, укажите верный ник вручную в GPO.",13,"#D0C6EE");
         if(roster.Count<2){
-            Gap(form.Body,Wrapped("Выберите лидера и ещё от одного до четырёх участников."),14);
+            Gap(form.Body,Wrapped("Выберите лидера и хотя бы одного участника."),14);
         }else{
             string leader=roster[0].Key;
-            string direction=target==GpoTarget.TradeHub?"В Trade Hub доступны отметки входа.":
-                !gpoGroup.OnServer(leader)?"Сначала отметьте вход лидера на сервер.":
-                !gpoGroup.InTeam(leader)?"Создайте пати в GPO и отметьте это у лидера.":"Приглашайте тех, кто уже на сервере.";
+            string direction=target==GpoTarget.TradeHub?"Сверьте сервер с лидером.":
+                !gpoGroup.OnServer(leader)||gpoGroup.Arrived<2?"На карточках лидера и участника отметьте «Я на сервере».":
+                !gpoGroup.InTeam(leader)?"Когда приглашение примут, сверьте состав в GPO. Закройте список и отметьте «Я в пати» сначала у лидера, затем у участника.":
+                "Отмечайте вступление после сверки состава в меню «Группа» в GPO.";
             var name=T("Лидер   @"+roster[0].Name,15,White,true);
             name.ToolTip=name.Text;
             Gap(form.Body,Framed(Col(Split(name,T(TargetName(target),12,Mint)),Wrapped(direction)),"#211E31",12,11),15,4);
@@ -73,7 +77,7 @@ partial class Orbit {
             choose.SelectedIndex=Math.Max(0,roster.FindIndex(p=>p.Key==gpoGroup.WatchTarget));
             Gap(form.Body,Split(watch,choose),10);
             Gap(form.Body,Wrapped(!available?"Слежение доступно после запуска группы вне Trade Hub.":
-                "Первый участник приглашает остальных. Лидера можно изменить до запуска группы.",12),6);
+                "Вручную отмечайте приглашения и вступления. Orbit сам ничего не отправляет.",12),6);
             var rows=new StackPanel();form.Body.Children.Add(rows);
             Func<bool> current=()=>!closedApp&&generation==gpoGroup.WatchGeneration&&target==gpoGroup.Target&&
                 Roster(data).SequenceEqual(roster)&&!LobbyBusy&&plan==null&&partyRoute==PartyRoute.Gpo&&FivePlace==GpoPlace;
@@ -123,7 +127,7 @@ partial class Orbit {
                         result.Text="Вступление отмечено вручную. При выходе снимите отметку «В пати» на карточке.";
                         refresh();
                     },"#21403D",Mint);
-                    joined.IsEnabled=!Isolated;
+                    joined.IsEnabled=!Isolated&&gpoGroup.InTeam(leader);
                     joined.Margin=new Thickness(8,0,0,0);
                     var actions=Row(joined);
                     if(!sent){
@@ -168,7 +172,7 @@ partial class Orbit {
             refresh();
             Gap(form.Body,result,12);
         }
-        Gap(form.Body,Wrapped("Отдельный вариант в Roblox — Chat → Start Party. Выберите четырёх друзей, затем Play → Join with Party. Приватный сервер GPO выбирайте в игре.",12),12);
+        Gap(form.Body,Wrapped("Roblox Party в меню Chat → Start Party ведёт отдельный состав. Вступление в пати GPO проверяйте в самой игре.",12),12);
         var close=Btn("Закрыть",form.Close);
         close.IsCancel=true;close.HorizontalAlignment=HorizontalAlignment.Right;
         Gap(form.Body,close,16);form.ShowDialog();
@@ -183,6 +187,11 @@ partial class Orbit {
         group.MarkServer("member3","3-123","member1");
         check(InviteStatus(group,"member1","member3")==InviteStage.NeedLeader,"GPO invitations wait for the leader");
         group.MarkServer("member1","1-123","member1");
+        check(ConfirmedInvite(roster,group,GpoTarget.FirstSea,"member1","member3","Mock_3",true)&&
+            !ConfirmedInvite(roster,group,GpoTarget.FirstSea,"member1","member3","Mock_3",false)&&
+            !ConfirmedInvite(roster,group,GpoTarget.FirstSea,"member1","member3","Mock_4",true)&&
+            !group.MarkTeam("member3","3-123","member1")&&group.PartyCount==0,
+            "The reviewed first invitation is available before anyone is marked in the party");
         group.MarkTeam("member1","1-123","member1");
         group.MarkServer("member4","4-123","member1");
         group.MarkTeam("member4","4-123","member1");

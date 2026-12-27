@@ -80,12 +80,60 @@ sealed class PlayerTarget : IDisposable {
             var accepted=choice;choice=null;return accepted;
         }finally{if(choice!=null)choice.Dispose();}
     }
-    internal static PlayerTarget Find(){
+    static Version FileBuild(string path){
+        var info=FileVersionInfo.GetVersionInfo(path);
+        return FullBuild(info.FileVersion,new Version(info.FileMajorPart,info.FileMinorPart,info.FileBuildPart,info.FilePrivatePart));
+    }
+    // FilePrivatePart is a WORD. The signed FileVersion string can carry a longer revision.
+    internal static Version FullBuild(string display,Version binary){
+        Version full;
+        if(!Version.TryParse((display??"").Replace(',','.').Replace(" ",""),out full)||
+           !SameRelease(binary,full)||full.Build!=binary.Build||(full.Revision&65535)!=binary.Revision)return binary;
+        return full;
+    }
+    internal static bool SameRelease(Version registered,Version candidate){
+        return registered!=null&&candidate!=null&&candidate.Major==registered.Major&&
+            candidate.Minor==registered.Minor&&candidate.Build>=0&&candidate.Revision>=0;
+    }
+    // Called only on demand. No arbitrary paths, command lines or persistent per-account settings.
+    internal static Version[] OtherBuilds(){
+        try{
+            string preferred;
+            string[] paths=Players.PlayerPaths(out preferred);
+            if(preferred==null)return new Version[0];
+            using(var normal=VerifyPair(preferred)){
+                if(normal==null)return new Version[0];
+                var current=FileBuild(preferred);
+                var choices=new System.Collections.Generic.List<Version>();
+                foreach(var path in paths.Where(p=>!String.Equals(preferred,p,StringComparison.OrdinalIgnoreCase))){
+                    using(var target=VerifyPair(path)){
+                        if(target==null)continue;
+                        var version=FileBuild(path);
+                        if(version!=current&&SameRelease(current,version))choices.Add(version);
+                    }
+                }
+                return choices.GroupBy(v=>v).Where(g=>g.Count()==1).Select(g=>g.Key).OrderByDescending(v=>v).ToArray();
+            }
+        }catch{return new Version[0];}
+    }
+    internal static PlayerTarget Find(Version requested=null){
         try{
             string preferred;
             var paths=Players.PlayerPaths(out preferred);
             if(paths.Length==0)return null;
-            return ChooseVerified(paths,preferred,VerifyPair);
+            if(requested==null)return ChooseVerified(paths,preferred,VerifyPair);
+            if(preferred==null)return null;
+            // Revalidate the registered release and keep the chosen signed EXE + DLL leased.
+            // If an installation changed, never retry another binary or suppress an update.
+            using(var normal=VerifyPair(preferred)){
+                if(normal==null||!SameRelease(FileBuild(preferred),requested))return null;
+                return ChooseVerified<PlayerTarget>(paths,null,path=>{
+                    var target=VerifyPair(path);
+                    if(target==null)return null;
+                    try{if(FileBuild(path)==requested){var found=target;target=null;return found;}return null;}
+                    finally{if(target!=null)target.Dispose();}
+                });
+            }
         }catch{return null;}
     }
     internal static bool PlayerName(string original){

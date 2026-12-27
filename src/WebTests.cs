@@ -104,8 +104,24 @@ partial class Orbit {
         legacy.PauseLabel(false);
         Check(await legacy.PlayControl(true)=="pressed"&&await legacy.PlayControl(true)=="wait"&&
             await core.ExecuteScriptAsync("window.presses")=="1","Send Play at most once in an isolated profile fixture");
+        Check(legacy.Quiet&&legacy.View.Visibility==Visibility.Visible&&!core.IsSuspended,
+            "An unfinished quiet launch still has a live WebView");
+        // A missing preceding member stops the queue with no state change on
+        // this minimized browser. Cancellation alone must release its web work.
+        legacy.CancelAuto();
+        await WaitLab(()=>legacy.Quiet&&legacy.View.Visibility==Visibility.Hidden&&core.IsSuspended,
+            "A cancelled hidden launch sleeps without exposing its page",6);
+        legacy.PauseLabel(true);
+        await WaitLab(()=>!core.IsSuspended&&core.MemoryUsageTargetLevel==Microsoft.Web.WebView2.Core.CoreWebView2MemoryUsageTargetLevel.Low,
+            "A hidden verification can resume even after cancellation",6);
+        legacy.PauseLabel(false);
+        await WaitLab(()=>legacy.Quiet&&core.IsSuspended,"A cancelled launch sleeps again after verification",6);
         legacy.RevealPage();
-        await WaitLab(()=>!legacy.Quiet&&legacy.WindowState==WindowState.Normal,"Direct launch fallback restores the profile for a prompt");
+        await WaitLab(()=>!legacy.Quiet&&legacy.WindowState==WindowState.Normal&&legacy.View.Visibility==Visibility.Visible&&
+            !core.IsSuspended&&core.MemoryUsageTargetLevel==Microsoft.Web.WebView2.Core.CoreWebView2MemoryUsageTargetLevel.Normal,
+            "Direct launch fallback restores the profile and normal memory target for a prompt");
+        Check(legacy.PageReady&&await legacy.PlayControl(true)=="wait"&&await core.ExecuteScriptAsync("window.presses")=="1",
+            "Revealing the same local document does not rearm the cancelled launch");
         Check(legacy.View.CoreWebView2.Environment.UserDataFolder.TrimEnd('\\')==Browser.Folder(old),"Legacy user data path unchanged");
         legacy.Close();await WaitLab(()=>webLife.Draining==0,"Legacy site exit confirmed");
         Check(!webLife.Occupied(a.Key),"Previous generation retired before rapid close");
