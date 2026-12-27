@@ -18,7 +18,7 @@ partial class Orbit {
 
     // Only Windows process identities accepted by the current launch can have
     // manual check marks. No game membership or party state is inferred from a PID.
-    sealed class GpoGroup {
+    sealed partial class GpoGroup {
         readonly Dictionary<string,string> windows=new Dictionary<string,string>();
         readonly HashSet<string> arrived=new HashSet<string>(),team=new HashSet<string>();
         public GpoTarget Target {get;private set;}
@@ -30,7 +30,7 @@ partial class Orbit {
             Target=value;ClearMarks();
         }
         public void Start(){windows.Clear();ClearMarks();}
-        public void ClearMarks(){arrived.Clear();team.Clear();}
+        public void ClearMarks(){arrived.Clear();team.Clear();ResetWatch();}
         public void Clear(){Start();Target=GpoTarget.InGame;}
         public bool Add(string owner,string key){
             if(String.IsNullOrEmpty(owner)||!LaunchFlight.Strong(key)||windows.ContainsKey(owner)||windows.ContainsValue(key))return false;
@@ -47,8 +47,10 @@ partial class Orbit {
                 if(live.ContainsKey(pair.Value)&&owners.TryGetValue(pair.Value,out owner)&&owner==pair.Key)continue;
                 windows.Remove(pair.Key);
                 arrived.Remove(pair.Key);team.Remove(pair.Key);
+                ForgetInvitation(pair.Key,leader);
                 if(pair.Key==leader)team.Clear();
             }
+            if(!Active)ResetWatch();
         }
         public bool OnServer(string owner){return arrived.Contains(owner);}
         public bool InTeam(string owner){return team.Contains(owner);}
@@ -56,6 +58,7 @@ partial class Orbit {
             if(!Bound(owner,key))return false;
             if(!arrived.Add(owner)){
                 arrived.Remove(owner);team.Remove(owner);
+                ForgetInvitation(owner,leader);
                 if(owner==leader)team.Clear();
             }
             return true;
@@ -63,6 +66,7 @@ partial class Orbit {
         public bool MarkTeam(string owner,string key,string leader){
             if(!Bound(owner,key)||!OnServer(owner)||!OnServer(leader)||Target==GpoTarget.TradeHub)return false;
             if(owner!=leader&&!InTeam(leader))return false;
+            ForgetInvitation(owner,leader);
             if(!team.Add(owner)){
                 if(owner==leader)team.Clear();else team.Remove(owner);
             }
@@ -72,7 +76,9 @@ partial class Orbit {
     readonly GpoGroup gpoGroup=new GpoGroup();
     string GpoTargetLabel(){return TargetName(gpoGroup.Target);}
     string GpoHint(){
+        if(watchingMain)return "Возврат основы включён. Оставьте открытыми окна лидера и основы. Остальные можно свернуть.";
         if(LobbyBusy)return "Можно остановить автовход в любой момент. Уже отправленные действия не отменяются.";
+        if(gpoGroup.Watching)return WatchHint(Roster(data),gpoGroup);
         if(lobbyMode!=LobbyMode.Off)return "Для одной группы. Сверьте ники с игрой. Если меню не поддерживает управление через Windows, Orbit остановится.";
         return "Private Servers  →  Server Code  →  Enter. Выберите "+(gpoGroup.Target==GpoTarget.InGame?
             "один сервер для всех":GpoTargetLabel()+" во всех окнах")+". Вход и пати отмечайте вручную.";
@@ -109,6 +115,7 @@ partial class Orbit {
         if(!CanMarkGpo(p,key))return;
         var roster=Roster(data);
         if(!roster.Any(x=>x.Key==p.Key))return;
+        if(lobbyStatus!=""&&gpoGroup.InTeam(p.Key))lobbyStatus="";
         if(team)gpoGroup.MarkTeam(p.Key,key,roster[0].Key);
         else {
             if(gpoWorldEconomy&&gpoGroup.OnServer(p.Key))ClearPreviousMembers();
@@ -132,7 +139,8 @@ partial class Orbit {
         var party=Btn(joined?"✓ В пати":leader.Key==p.Key?"Пати создано":"Я в пати",()=>MarkGpo(p,key,true),joined?"#1D433D":Line,joined?Mint:White);
         party.FontSize=12;party.Padding=new Thickness(2,5,2,5);
         party.IsEnabled=arrived&&(leader.Key==p.Key||gpoGroup.InTeam(leader.Key));
-        party.ToolTip="Отметьте создание пати у лидера, затем принятие приглашения у остальных.";
+        party.ToolTip=joined?"После выхода нажмите, чтобы снять отметку. Участник снова появится в списке приглашений.":
+            "Отметьте создание пати у лидера, затем принятие приглашения у остальных.";
         Gap(body,party,5);
     }
 }

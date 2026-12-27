@@ -18,7 +18,7 @@ partial class Orbit {
         return RouteLabel(partyRoute)+"    ·    Лидер  @"+(partyRoute==PartyRoute.Leader?partyLeaderName:roster[0].Name);
     }
     FrameworkElement PartyButtons(List<Profile> roster,Journey run,bool editable,Button pick){
-        if(LobbyBusy)return Btn("Остановить автовход",StopLobby,"#492D3C","#FFC6CD");
+        if(LobbyBusy)return Btn(watchingMain?"Остановить контроль":"Остановить автовход",StopLobby,"#492D3C","#FFC6CD");
         if(run==null&&gpoGroup.Active)return Btn("Завершить группу",EndGpoGroup,"#393251","#E6DAFF");
         if(run!=null){
             var stop=Btn("Остановить",()=>EndJourney(false),"#492D3C","#FFC6CD");

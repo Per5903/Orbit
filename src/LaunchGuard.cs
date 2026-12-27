@@ -60,7 +60,7 @@ partial class Orbit {
         if(tab=="Тест игры"||tab=="Вместе"||tab==FiveTab)Draw();
     }
     void PauseLogin(){
-        SetPause(!pausedByUser,pausedByUser?"Пауза снята. Открыть страницу можно вручную.":"Проверка или ошибка 429. Дождитесь окончания ограничения и продолжите вручную.");
+        SetPause(!pausedByUser,pausedByUser?"Пауза снята. Открыть страницу можно вручную.":"Запуск приостановлен. Завершите проверку на сайте и снимите паузу вручную.");
     }
     static bool UniqueLaunch(IEnumerable<string> original,IEnumerable<string> now,string candidate){
         var old=new HashSet<string>(original);

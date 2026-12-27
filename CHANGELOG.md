@@ -1,5 +1,16 @@
 # Release history
 
+## 1.13.0-preview.4 (local, unreleased)
+
+- Both executables embed Inter and Inter Display for Cyrillic and Latin text. The account grid now puts the skin, profile state and next game on each card. Selection actions have their own row with a shortcut to group setup.
+- A single profile browser toolbar includes history navigation, reload, zoom, resume and game actions. Only an HTTP 429 response shows a 429 warning.
+- The optional GPO observer checks one leader and one main account after party formation. It stops on unclear delivery or conflicting state. Manual tracking is available separately. Real GPO compatibility remains unverified.
+- Orbit reports that the game is unavailable without speculating about the account. The GPO message mentions possible maintenance. The queue stays stopped until the user acts.
+
+Обновлены карточки аккаунтов и панель сайта. В обе версии приложения встроены шрифты Inter и Inter Display. Из выбранных карточек можно сразу составить группу. Добавлены ручные отметки приглашений и экспериментальный возврат одной основы в пати после подтверждённого выхода. Проверено на локальной модели меню.
+
+Если Roblox возвращает Title-Unavailable, Orbit сообщает о недоступности игры. Для GPO подсказка упоминает возможное обновление. Автоматических повторов нет.
+
 ## 1.13.0-preview.3 (local, unreleased)
 
 - Added a Grand Piece Online shortcut and a distinct message when Roblox marks the selected game unavailable.

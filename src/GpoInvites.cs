@@ -49,7 +49,8 @@ partial class Orbit {
     void GpoInviteList(){
         var roster=Roster(data);
         var target=gpoGroup.Target;
-        var form=new Form(this,"Сбор пати","Список составлен по вашим отметкам. Приглашения отправляйте в GPO вручную.");
+        var form=new Form(this,"Сбор пати","После автовхода или ручного запуска список обновляется по вашим отметкам. Проверьте состав в игре и отправьте приглашение вручную.");
+        form.Width=574;
         var result=Wrapped(Isolated?"В демо копирование отключено.":"Сверьте @ник в самой игре. Если подпись отличается, укажите верный ник вручную в GPO.",13,"#D0C6EE");
         if(roster.Count<2){
             Gap(form.Body,Wrapped("Выберите лидера и ещё от одного до четырёх участников."),14);
@@ -61,22 +62,43 @@ partial class Orbit {
             var name=T("Лидер   @"+roster[0].Name,15,White,true);
             name.ToolTip=name.Text;
             Gap(form.Body,Framed(Col(Split(name,T(TargetName(target),12,Mint)),Wrapped(direction)),"#211E31",12,11),15,4);
+            int generation=gpoGroup.WatchGeneration;
+            bool available=gpoGroup.Active&&target!=GpoTarget.TradeHub&&plan==null&&!LobbyBusy;
+            var watch=new CheckBox{Content="Следить за составом",IsChecked=gpoGroup.Watching,
+                IsEnabled=available,VerticalAlignment=VerticalAlignment.Center};
+            var choose=new ComboBox{Width=232,Height=34,IsEnabled=available,VerticalContentAlignment=VerticalAlignment.Center};
+            AutomationProperties.SetName(choose,"Кого приглашать в пати");
+            choose.Items.Add("Все участники");
+            foreach(var member in roster.Skip(1))choose.Items.Add("@"+member.Name);
+            choose.SelectedIndex=Math.Max(0,roster.FindIndex(p=>p.Key==gpoGroup.WatchTarget));
+            Gap(form.Body,Split(watch,choose),10);
+            Gap(form.Body,Wrapped(!available?"Слежение доступно после запуска группы вне Trade Hub.":
+                "Если основа должна получать приглашения, назначьте лидером другую карточку до запуска. Выбор действует до конца группы.",12),6);
+            var rows=new StackPanel();form.Body.Children.Add(rows);
+            Func<bool> current=()=>!closedApp&&generation==gpoGroup.WatchGeneration&&target==gpoGroup.Target&&
+                Roster(data).SequenceEqual(roster)&&!LobbyBusy&&plan==null&&partyRoute==PartyRoute.Gpo&&FivePlace==GpoPlace;
+            Action refresh=null;
+            refresh=delegate{
+            rows.Children.Clear();
+            if(gpoGroup.Watching)Gap(rows,Wrapped(WatchHint(roster,gpoGroup),12,Mint),10);
             foreach(var p in GpoQueue(roster,gpoGroup)){
                 string key=p.Key,nick=p.Name;
                 var stage=InviteStatus(gpoGroup,leader,key);
-                var state=stage==InviteStage.Ready?"Можно пригласить":stage==InviteStage.Joined?"В пати":
+                bool sent=gpoGroup.Invited(key);
+                if(gpoGroup.Watching&&(!gpoGroup.Watched(key)||stage==InviteStage.Joined))continue;
+                var state=stage==InviteStage.Ready?(sent?"Приглашён · ждём ответа":"Сверьте состав в игре"):stage==InviteStage.Joined?"В пати":
                     stage==InviteStage.Waiting?"Ждём входа":stage==InviteStage.Trading?"На сервере":"Ждём лидера";
                 var title=T("@"+nick,14,White,true);
                 title.ToolTip=title.Text;
                 var info=Col(title,T(state,12,stage==InviteStage.Ready?Mint:Muted));
                 FrameworkElement row=info;
-                if(stage==InviteStage.Ready&&InviteNick(nick)){
+                if(stage==InviteStage.Ready&&!sent&&InviteNick(nick)){
                     // Read-only label + explicit check. No free-text box for credentials,
                     // display names or usernames outside this exact roster.
                     var verified=new CheckBox{Content="Сверил",VerticalAlignment=VerticalAlignment.Center,IsEnabled=!Isolated};
                     AutomationProperties.SetName(verified,"Сверил ник @"+nick+" в GPO");
                     var copy=Btn("Копировать",delegate{
-                        if(Isolated||closedApp||partyRoute!=PartyRoute.Gpo||FivePlace!=GpoPlace||
+                        if(Isolated||!current()||gpoGroup.Invited(key)||
                            !CanMarkGpo(roster[0],LinkedKey(roster[0]))||!CanMarkGpo(p,LinkedKey(p))||
                             !ConfirmedInvite(Roster(data),gpoGroup,target,leader,key,nick,verified.IsChecked==true)){
                             result.Text="Состав или отметки изменились. Закройте список и откройте его заново.";
@@ -92,14 +114,65 @@ partial class Orbit {
                     verified.Unchecked+=delegate{copy.IsEnabled=false;};
                     row=Split(info,Row(verified,copy));
                 }
-                Gap(form.Body,Framed(row,PanelBg,10,10),7);
+                if(gpoGroup.Watching&&stage==InviteStage.Ready){
+                    var joined=Btn("Уже в пати",delegate{
+                        if(!current()||!CanMarkGpo(p,LinkedKey(p))||!CanMarkGpo(roster[0],LinkedKey(roster[0]))||
+                           gpoGroup.InTeam(key)||!gpoGroup.MarkTeam(key,LinkedKey(p),leader)){
+                            result.Text="Состав изменился. Откройте список заново.";return;
+                        }
+                        result.Text="Вступление отмечено вручную. При выходе снимите отметку «В пати» на карточке.";
+                        refresh();
+                    },"#21403D",Mint);
+                    joined.IsEnabled=!Isolated;
+                    joined.Margin=new Thickness(8,0,0,0);
+                    var actions=Row(joined);
+                    if(!sent){
+                        var note=Btn("Отметить приглашение",delegate{
+                            if(!current()||!CanMarkGpo(p,LinkedKey(p))||!CanMarkGpo(roster[0],LinkedKey(roster[0]))||
+                               !gpoGroup.NoteInvite(leader,key,LinkedKey(p))){
+                                result.Text="Состав изменился. Откройте список заново.";return;
+                            }
+                            result.Text="Вы отметили приглашение. Orbit ничего не отправляет.";
+                            refresh();
+                        });
+                        note.ToolTip="Нажмите после ручной отправки в GPO.";
+                        note.IsEnabled=!Isolated;actions.Children.Insert(0,note);
+                    }else{
+                        var ended=Btn("Отказ или истёк срок",delegate{
+                            if(!current()||!CanMarkGpo(p,LinkedKey(p))||!CanMarkGpo(roster[0],LinkedKey(roster[0]))||
+                               !gpoGroup.EndInvite(leader,key,LinkedKey(p))){
+                                result.Text="Состав изменился. Откройте список заново.";return;
+                            }
+                            result.Text="Отметка снята. Перед новым приглашением проверьте состав в GPO.";
+                            refresh();
+                        });
+                        ended.IsEnabled=!Isolated;actions.Children.Insert(0,ended);
+                    }
+                    actions.HorizontalAlignment=HorizontalAlignment.Right;
+                    var content=Col(row);Gap(content,actions,7);row=content;
+                }
+                Gap(rows,Framed(row,PanelBg,10,10),7);
             }
+            if(gpoGroup.Watching&&roster.Skip(1).Any(p=>gpoGroup.Watched(p.Key)&&gpoGroup.InTeam(p.Key)))
+                Gap(rows,Wrapped("Если игрок вышел, снимите «В пати» на его карточке. Он снова появится здесь.",12),8);
+            };
+            Action change=delegate{
+                if(!current()||choose.SelectedIndex<0||!gpoGroup.SetWatch(roster,watch.IsChecked==true,
+                    choose.SelectedIndex==0?null:roster[choose.SelectedIndex].Key)){
+                    result.Text="Состав изменился. Откройте список заново.";return;
+                }
+                refresh();
+            };
+            watch.Click+=delegate{change();};
+            choose.SelectionChanged+=delegate{change();};
+            refresh();
             Gap(form.Body,result,12);
         }
         Gap(form.Body,Wrapped("Отдельный вариант в Roblox — Chat → Start Party. Выберите четырёх друзей, затем Play → Join with Party. Приватный сервер GPO выбирайте в игре.",12),12);
         var close=Btn("Закрыть",form.Close);
         close.IsCancel=true;close.HorizontalAlignment=HorizontalAlignment.Right;
         Gap(form.Body,close,16);form.ShowDialog();
+        if(!closedApp&&!Isolated&&tab==FiveTab)Draw();
     }
 
     static void GpoInviteTests(Action<bool,string> check){

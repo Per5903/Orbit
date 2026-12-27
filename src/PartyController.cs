@@ -100,13 +100,16 @@ partial class Orbit {
                 ". Orbit передаст код в поля Server Code только выбранных окон и сверит ID сервера."+
                 (lobbyMode==LobbyMode.Team?" Лидер отправит приглашения указанным участникам, остальные примут приглашения от него.":"")+
                 " При недоступном меню процесс остановится.";
+            if(lobbyMode==LobbyMode.Team&&original.MainSlot>0)choice+="\n\nВозвращать основу в пати   ·   @"+original.Actual(list[0].Key)+
+                " → @"+original.Actual(list[original.MainSlot].Key)+". После каждого подтверждённого выхода лидер снова пригласит основу, и она примет приглашение. Контроль можно остановить.";
         }
         if(!Confirm(caution+PlaceLabel(data,run.Place)+"\n"+selection+"\n\n"+choice+"\n\nЗапустить группу?"))return;
         // A modal dialog pumps messages. Re-evaluate the whole precondition after confirmation.
         ForgetExpiredInvite();
         UpdatePlayers();
         if(closedApp||PlayingBusy()||sessions.Count!=0||webLife.Draining!=0||
-           !list.SequenceEqual(Roster(data))||!original.Same(Roster(data))||!LobbyReady(list)||run.Place!=FivePlace||run.Route!=partyRoute||
+           !list.SequenceEqual(Roster(data))||!original.Same(Roster(data))||!LobbyReady(list)||
+           run.Route==PartyRoute.Gpo&&lobbyMode!=LobbyMode.Off&&original!=preparedNames||run.Place!=FivePlace||run.Route!=partyRoute||
            run.Route==PartyRoute.Invite&&String.IsNullOrEmpty(partyLink)){
             notice.Text="Условия запуска изменились. Проверьте состав и настройки.";return;
         }

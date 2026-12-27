@@ -37,7 +37,7 @@ partial class Browser : Ui {
     public event Action<bool> DispatchFailure;
     public void PrepareNative(string id){
         if(Storage.Place(id)!=id||String.IsNullOrEmpty(id))throw new ArgumentException("Проверьте игру.");
-        directIntent=true;requestedPlace=id;
+        directIntent=true;requestedPlace=id;RefreshBrowserTools();
         StartInPlayer();
     }
     public void CancelAuto(){
@@ -48,6 +48,7 @@ partial class Browser : Ui {
             guideInfo.Text=Status.Text;
             advanceButton.IsEnabled=false;
         }else Status.Text="Запуск отменён. Для нового запуска закройте эту страницу и снова выберите игру.";
+        RefreshBrowserTools();
         if(nativeTarget!=null){nativeTarget.Dispose();nativeTarget=null;}
     }
     public event Action OnPlayerRequest,Paused,RateLimited;
@@ -77,8 +78,9 @@ partial class Browser : Ui {
     public bool Guided {get{return advance!=null;}}
     public int LaunchNumber {get;private set;}
     public void SetTestGame(string id){
-        currentPlace=Storage.Place(id);gameButton.Content=currentPlace==""?"Главная":"К игре";
-        directButton.Visibility=currentPlace==""?Visibility.Collapsed:Visibility.Visible;
+        currentPlace=Storage.Place(id);
+        gameButton.Visibility=directButton.Visibility=currentPlace==""?Visibility.Collapsed:Visibility.Visible;
+        if(fitToolbar!=null)fitToolbar();
     }
     public void Guide(string text,string friend,bool last,Action next){
         advance=next;friendPage=friend;FiveGuide(null);
@@ -91,8 +93,10 @@ partial class Browser : Ui {
     public void PauseLabel(bool paused){
         bool changed=hold!=paused;
         hold=paused;
-        pauseButton.Content=paused?"Снять паузу":"429 · Пауза";
-        gameButton.IsEnabled=directButton.IsEnabled=advanceButton.IsEnabled=friendButton.IsEnabled=requestsButton.IsEnabled=!paused;
+        RefreshBrowserTools();
+        if(!paused&&rateWarning){rateWarning=false;Status.Text="Пауза снята. Продолжите вручную.";}
+        advanceButton.IsEnabled=!paused&&DirectResult!=GameUnavailable;
+        friendButton.IsEnabled=requestsButton.IsEnabled=!paused;
         if(changed)RecheckHiddenPage();
     }
     public int NavigationCount;
@@ -133,7 +137,9 @@ partial class Browser : Ui {
         };
         return row;
     }
-    public Browser(Profile p,string page,WebLifetime.Lease site=null,string localFixture=null) {
+    public Browser(Profile p,string page,WebLifetime.Lease site=null,string localFixture=null)
+        :this(p,page,site,localFixture,false){}
+    Browser(Profile p,string page,WebLifetime.Lease site,string localFixture,bool previewOnly) {
         profile=p;lease=site;fixture=localFixture;
         if(fixture!=null){
             ShowActivated=false;ShowInTaskbar=false;WindowStartupLocation=WindowStartupLocation.Manual;Left=-30000;Top=-30000;
@@ -141,18 +147,8 @@ partial class Browser : Ui {
         Title="Orbit   /   @"+p.Name+"   /   Roblox";Width=1100;Height=770;MinWidth=720;MinHeight=500;
         destination=page;
         var body=new DockPanel();
-        pauseButton=Btn("429 · Пауза",delegate{if(Paused!=null)Paused();});
-        pauseButton.ToolTip="При ошибке или CAPTCHA приостановить открытие страниц";
-        gameButton=Btn("К игре",()=>Go(currentPlace==""?"home":"games/"+currentPlace));
-        directButton=Btn("Играть ↗",delegate{if(currentPlace!="")Go("games/start?placeId="+currentPlace);},"#7057EE");
-        directButton.ToolTip="Запросить открытие через Roblox. Если сайт покажет страницу игры, нажмите Play.";
-        SetTestGame(p.Place);
-        var back=Btn("←",delegate{if(!hold&&View.CanGoBack)View.GoBack();});
-        System.Windows.Automation.AutomationProperties.SetName(back,"Назад");
-        var name=T("@"+p.Name,14,Mint,true);name.ToolTip=name.Text;
-        var nav=PageActions(Col(name,Status),back,Btn("Вход",delegate{Go("login");}),gameButton,
-            directButton,pauseButton,Btn("Закрыть сайт",Close,"#43396D"));
-        Put(body,Box(nav,PanelBg,9,0),Dock.Top);
+        BrowserToolbar=MakeBrowserToolbar(p);
+        Put(body,BrowserToolbar,Dock.Top);
         guideInfo=T("",13,White,true);guideInfo.TextWrapping=TextWrapping.Wrap;
         friendButton=Btn("Профиль",delegate{if(!String.IsNullOrEmpty(friendPage))Go(friendPage);},"#393553");
         requestsButton=Btn("Заявки",()=>Go("users/friends#!/friend-requests"),"#393553");
@@ -163,6 +159,7 @@ partial class Browser : Ui {
         guideBar=Box(PageActions(guideInfo,friendButton,requestsButton,addProfileButton,advanceButton),"#242036",10,0);
         guideBar.Visibility=Visibility.Collapsed;
         Put(body,guideBar,Dock.Top);
+        if(previewOnly){Content=body;return;}
         body.Children.Add(View);Content=body;
         if(fixture==null)FitToWorkArea(body,false,true);
         // Always supply the explicit environment before navigation. Never fall back to a shared default profile.
@@ -258,7 +255,7 @@ partial class Browser : Ui {
                 if(WindowState==WindowState.Minimized)await OptimizeWeb();
             }else if(!ok){
                 core.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Low;lowMode=true;
-                Status.ToolTip="Страница осталась активной. WebView2 не подтвердил приостановку.";
+                Status.SetCurrentValue(ToolTipProperty,"Страница осталась активной. WebView2 не подтвердил приостановку.");
             }
         }catch(InvalidOperationException){}catch(System.Runtime.InteropServices.COMException){}catch(NotImplementedException){}
     }
@@ -295,16 +292,19 @@ partial class Browser : Ui {
             core.Settings.IsWebMessageEnabled=false;
             core.Settings.AreHostObjectsAllowed=false;
             if(fixture!=null)core.SetVirtualHostNameToFolderMapping("orbit-fixture.invalid",fixture,CoreWebView2HostResourceAccessKind.DenyCors);
+            core.HistoryChanged+=delegate{if(!released)RefreshBrowserTools();};
+            View.ZoomFactorChanged+=delegate{if(!released)RefreshPageZoom();};
+            RefreshBrowserTools();
             core.NavigationStarting+=(s,e)=>{
                 if(fixture!=null){
                     if(!e.Uri.StartsWith("https://orbit-fixture.invalid/",StringComparison.Ordinal)){e.Cancel=true;return;}
-                    PageReady=false;activeNavigation=e.NavigationId;return;
+                    PageReady=false;RefreshBrowserTools();activeNavigation=e.NavigationId;return;
                 }
                 if(!Trusted(e.Uri)&&!PlayerLink(e.Uri)){e.Cancel=true;Status.Text="Внешняя ссылка заблокирована";return;}
                 activeNavigation=e.NavigationId;
                 if(PlayerLink(e.Uri))external.Add(e.NavigationId);
                 if(Trusted(e.Uri)){
-                    PageReady=false;NavigationCount++;login=e.Uri.IndexOf("/login",StringComparison.OrdinalIgnoreCase)>=0;
+                    PageReady=false;RefreshBrowserTools();NavigationCount++;login=e.Uri.IndexOf("/login",StringComparison.OrdinalIgnoreCase)>=0;
                     if(quietPlayer&&login)RevealPage();
                 }
                 Status.Text="Загрузка…";
@@ -313,8 +313,9 @@ partial class Browser : Ui {
                 if(released)return;
                 bool forwarded=external.Remove(e.NavigationId);
                 if(e.HttpStatusCode==429){
-                    RevealPage();Status.Text="Ошибка 429 · пауза";
+                    RevealPage();rateWarning=true;
                     if(RateLimited!=null)RateLimited();
+                    Status.Text="Ошибка 429 · пауза";
                     return;
                 }
                 if(e.NavigationId!=activeNavigation||e.NavigationId==blockedId)return;
@@ -324,7 +325,7 @@ partial class Browser : Ui {
                     UnavailableRoute(core.Source,SelectedPlace,e.HttpStatusCode)){
                     if(directIntent||Party!=null)RefuseGame();
                     else{
-                        PageReady=e.IsSuccess&&e.HttpStatusCode<300;
+                        PageReady=e.IsSuccess&&e.HttpStatusCode<300;RefreshBrowserTools();
                         Status.Text=Orbit.UnavailableNotice(SelectedPlace);
                         RecheckHiddenPage();
                     }
@@ -336,6 +337,7 @@ partial class Browser : Ui {
                     RecheckHiddenPage();
                 }
                 Status.Text=e.IsSuccess?new Uri(core.Source).Host:NavigationResult(false,forwarded,e.WebErrorStatus);
+                RefreshBrowserTools();
             };
             core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(Trusted(e.Uri)||PlayerLink(e.Uri))core.Navigate(e.Uri);};
             core.LaunchingExternalUriScheme+=(s,e)=>{
@@ -363,7 +365,7 @@ partial class Browser : Ui {
                         nativeTarget=null;
                         string why=AuthorizePlayer!=null?AuthorizePlayer():"Запуск недоступен";
                         if(!String.IsNullOrEmpty(why)){
-                            blockedId=activeNavigation;if(directIntent)DirectResult="hold";RevealPage();Status.Text=why;Status.ToolTip=why;return;
+                            blockedId=activeNavigation;if(directIntent)DirectResult="hold";RevealPage();Status.Text=why;return;
                         }
                         authorized=true;
                         using(var dispatched=verified.Dispatch(e.Uri,Party)){
@@ -373,7 +375,7 @@ partial class Browser : Ui {
                     }
                     WebsiteLaunch=true;
                     DirectResult="sent";
-                    LaunchNumber++;
+                    LaunchNumber++;RefreshBrowserTools();
                     if(OnPlayerRequest!=null&&GamePage)OnPlayerRequest();
                 }catch(Exception ex){
                     blockedId=activeNavigation;DirectResult="failed";

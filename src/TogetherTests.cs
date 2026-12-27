@@ -31,11 +31,11 @@ partial class Orbit {
                 "A missing button or unreadable response is not a Roblox refusal");
             Check(StopUnavailable(plan,Browser.GameUnavailable,"1 / 2    ")&&plan.Stopped&&plan.Index==0&&
                 !plan.Requested&&plan.Opened==null&&queuePhase==Browser.GameUnavailable&&
-                notice.Text=="1 / 2    Roblox сообщает, что игра недоступна для этого входа. Код приватки ещё не нужен.",
-                "GPO access refusal stops before dispatch and does not advance to the next member");
+                notice.Text=="1 / 2    GPO сейчас недоступна. Возможно, идёт обновление. Код VIP пока не нужен.",
+                "Unavailable GPO stops the queue before dispatch without blaming a profile or claiming confirmed maintenance");
             plan=CardJourney(list[0],Bee);
             Check(StopUnavailable(plan,Browser.GameUnavailable,"")&&plan.Stopped&&
-                notice.Text=="Roblox сообщает, что игра недоступна для этого входа.",
+                notice.Text=="Игра сейчас недоступна. Проверьте объявления разработчиков.",
                 "An ordinary game card shows no GPO code advice");
         }finally{plan=oldPlan;queuePhase=phase;notice.Text=previous;}
     }

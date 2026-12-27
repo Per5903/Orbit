@@ -91,6 +91,18 @@ partial class Orbit {
         b.Margin=new Thickness(0,0,3,0);row.Children.Add(b);
         if(active)AutomationProperties.SetItemStatus(b,"Выбрано");
     }
+    void AccountTab(StackPanel row,string target,string caption,int count){
+        bool active=target==tab||target=="Группы"&&tab=="Группа";
+        var b=Btn("",()=>Navigate(target),"Transparent");
+        b.Padding=new Thickness(9,5,9,7);
+        var badge=Box(T(count.ToString(),11,active?"#E8E1FF":"#BDC2D7",true),active?"#423769":"#222431",0,6);
+        badge.Padding=new Thickness(7,2,7,3);
+        b.Content=Row(T(caption,14,active?White:Muted,true),badge);
+        AutomationProperties.SetName(b,caption+"   "+count);
+        if(active)AutomationProperties.SetItemStatus(b,"Выбрано");
+        row.Children.Add(new Border{Child=b,BorderThickness=new Thickness(0,0,0,2),
+            BorderBrush=B(active?Accent:"Transparent"),Margin=new Thickness(0,0,11,0)});
+    }
     void SectionTabs(){
         windowActions.Visibility=tab=="Клиенты"?Visibility.Visible:Visibility.Collapsed;
         tabsFrame.Child=null;tabsFrame.Visibility=Visibility.Collapsed;
@@ -98,9 +110,9 @@ partial class Orbit {
         var right=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         switch(MainSection(tab)){
             case "Все аккаунты":
-                TabLink(row,"Все аккаунты","Все");
-                TabLink(row,"Избранное","Избранное"+(data.Profiles.Any(p=>p.Star)?"   "+data.Profiles.Count(p=>p.Star):""));
-                TabLink(row,"Группы","Группы");
+                AccountTab(row,"Все аккаунты","Все",data.Profiles.Count);
+                AccountTab(row,"Избранное","Избранное",data.Profiles.Count(p=>p.Star));
+                AccountTab(row,"Группы","Группы",data.Profiles.Select(p=>p.Group??"").Distinct(StringComparer.OrdinalIgnoreCase).Count());
                 if(group!=null)right.Children.Add(Btn("Все группы",()=>Navigate("Группы"),"Transparent",Accent));
                 break;
             case "Игры":TabLink(row,"Игры","Библиотека");TabLink(row,"Вместе","Вместе");break;
@@ -111,7 +123,7 @@ partial class Orbit {
         }
         tabsFrame.Child=Split(row,right);tabsFrame.Visibility=Visibility.Visible;
         tabsFrame.BorderThickness=new Thickness(0,0,0,1);tabsFrame.BorderBrush=B("#252733");
-        tabsFrame.Padding=new Thickness(0,0,0,10);tabsFrame.Margin=new Thickness(0,0,0,13);
+        tabsFrame.Padding=MainSection(tab)=="Все аккаунты"?new Thickness():new Thickness(0,0,0,10);tabsFrame.Margin=new Thickness(0,0,0,13);
     }
     void GroupsPage(){
         var groups=data.Profiles.GroupBy(p=>p.Group??"",StringComparer.OrdinalIgnoreCase)

@@ -81,6 +81,13 @@ partial class Orbit {
         File.WriteAllText("tests.txt","");
         try{
             Check(!ShowActivated&&!IsActive&&!ShowInTaskbar&&!Topmost&&Left<0&&Top<0,"Off-screen manager without activation");
+            foreach(var weight in new[]{FontWeights.Normal,FontWeights.SemiBold,FontWeights.Bold}){
+                var face=new System.Windows.Media.Typeface(weight==FontWeights.Bold?HeadingType:InterfaceType,FontStyles.Normal,weight,FontStretches.Normal);
+                System.Windows.Media.GlyphTypeface glyph;
+                Check(face.TryGetGlyphTypeface(out glyph)&&glyph.FontUri.Scheme=="pack"&&glyph.Weight==weight&&
+                    "Aa01@ЯяЁёЙй".All(ch=>glyph.CharacterToGlyphMap.ContainsKey(ch)),
+                    "Embedded Cyrillic typeface "+weight+" "+(glyph==null?"missing":glyph.FontUri.ToString()));
+            }
             Check(Players.Ids().Length==0,"Isolated Player discovery is disabled");
             Check(!Players.LaunchAllowed(false,0)&&!Players.LaunchAllowed(true,1)&&!Players.LaunchAllowed(true,2)&&Players.LaunchAllowed(true,0),"Launch only when Player is absent and the snapshot is complete");
             Check(new LoadMeter().Hold(new Catalog{MaxPlayers=10},0,1,false).Contains("Player"),"Old player limits cannot override a running instance");
@@ -179,11 +186,26 @@ partial class Orbit {
             Save();
             await TogetherTests();
             await FiveTests();
-            await PartyTests();PartyInviteTests(Check);
+            await PartyTests();PartyInviteTests(Check);BrowserBarTests();GpoWatchTests();await GpoReinviteTests();
             await FarmTests();
             Check(Storage.Load().Profiles.Count==6&&Storage.Load().Games[0].Id=="123","Saved and restored encrypted catalog");
             notice.Text=skinPreview?"Демонстрация интерфейса   ·   Пример с публичными миниатюрами Roblox и условными никами":"";
             Navigate("Все аккаунты");await Task.Delay(150);ExampleShot("preview.png");
+            var accountSearchWidth=searchFrame.ActualWidth;
+            foreach(var p in data.Profiles.Take(3))marked.Add(p.Key);
+            Draw();await Task.Delay(120);ExampleShot("selected-accounts.png");
+            Check(accountSelection.IsVisible&&Math.Abs(accountSearchWidth-searchFrame.ActualWidth)<1&&
+                TestTree<System.Windows.Controls.Button>(accountSelection).Any(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Мультизапуск"),
+                "Selecting a group exposes launch setup without resizing search");
+            marked.Clear();Draw();Check(accountSelection.Child==null,"Clearing selection detaches the batch toolbar");
+            var wideName=new Profile{Name=new String('W',20),Group=new String('G',40),Note=new String('Z',99)};
+            var sample=AccountCard(wideName);
+            sample.Measure(new Size(296,Double.PositiveInfinity));
+            sample.Arrange(new Rect(0,0,296,sample.DesiredSize.Height));
+            sample.UpdateLayout();
+            Check(sample.ActualWidth<=296&&sample.ActualHeight<=266&&
+                TestTree<System.Windows.Controls.Button>(sample).All(b=>b.ActualWidth>20),
+                "Maximum nickname, group and long note leave the card controls visible");
             filter=1;Draw();Check(VisibleProfiles().Count()==0,"No active sites");
             filter=3;Draw();Check(VisibleProfiles().Count()==6,"Unopened profile filter");
             filter=0;data.SortNames=true;Draw();Check(VisibleProfiles().First().Name=="CobaltSky","Sort by name");data.SortNames=false;Draw();

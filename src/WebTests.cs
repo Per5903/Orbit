@@ -62,6 +62,14 @@ partial class Orbit {
         var restored=await LabPage(b,home,"seen");
         restored.SetTestGame(GpoPlace);
         var local=restored.View.CoreWebView2;
+        await local.ExecuteScriptAsync("window.zoomFixture = true");
+        restored.ChangePageZoom(0);
+        restored.ChangePageZoom(1);
+        await WaitLab(()=>Math.Abs(restored.View.ZoomFactor-1.10)<0.001,"Local WebView2 zoom increases to 110%");
+        restored.ChangePageZoom(0);
+        await WaitLab(()=>Math.Abs(restored.View.ZoomFactor-1.0)<0.001,"Local WebView2 zoom resets to 100%");
+        Check(await local.ExecuteScriptAsync("window.zoomFixture===true")=="true"&&restored.PageReady&&restored.LaunchNumber==0,
+            "Zoom preserves the isolated document without a launch");
         await local.ExecuteScriptAsync(@"document.body.innerHTML='<h1>Content not accessible</h1><div id=game-details-unavailable-container hidden>This experience is currently not available.</div>'");
         Check(await restored.PlayControl(false)=="missing"&&restored.DirectResult==null,
             "Unrelated heading and hidden game status do not constitute a refusal");

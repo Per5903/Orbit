@@ -17,13 +17,13 @@ partial class Orbit {
         public GpoWindow(int pid,IntPtr hwnd,string native,string owner,string nick){
             Pid=pid;Handle=hwnd;Native=native;Owner=owner;Nick=nick;
         }
-        public bool Same(){
+        public bool Same(bool allowMinimized=false){
             if(Isolated||Handle==IntPtr.Zero||!LaunchFlight.Strong(Native))return false;
             try{
                 using(var p=Process.GetProcessById(Pid)){
                     return p.SessionId==Players.Session&&p.ProcessName=="RobloxPlayerBeta"&&
                         LoadMeter.Key(p)==Native&&p.MainWindowHandle==Handle&&
-                        !LoadMeter.IsIconic(Handle)&&!PlayerDialog(p)&&!p.HasExited;
+                        (allowMinimized||!LoadMeter.IsIconic(Handle))&&!PlayerDialog(p)&&!p.HasExited;
                 }
             }catch{return false;}
         }
@@ -49,7 +49,7 @@ partial class Orbit {
         internal static bool ValidPeer(Op op,int slot,int peer,int total){
             if(total<2||total>5||slot<0||slot>=total)return false;
             if(op==Op.Invite)return slot==0&&peer>0&&peer<total;
-            if(op==Op.Accept)return slot!=0&&peer==0;
+            if(op==Op.Accept||op==Op.OutsideParty)return slot!=0&&peer==0;
             if(op==Op.Membership)return peer>=0&&peer<total&&peer!=slot&&(peer==0||slot==0);
             return peer==-1;
         }
@@ -153,6 +153,10 @@ partial class Orbit {
                     state=see(members,new[]{other});
                     if(state!=Result.Missing)return denied;
                     return new Answer(actOn(party,none,new[]{"Invite "+other,"Invite "+other+" to Party"}));
+                case Op.OutsideParty:
+                    if(execute||see(members,none)!=Result.Missing||
+                       see(new[]{"Party Invitation","Party Invite"},none)!=Result.Missing)return denied;
+                    return new Answer(probe(party,new[]{"Not in a party"},new[]{"Create Party"},null,false));
                 case Op.Accept:
                     return new Answer(actOn(new[]{"Party Invitation","Party Invite"},new[]{"From: "+other},new[]{"Accept","Accept Invitation"}));
                 case Op.Membership:

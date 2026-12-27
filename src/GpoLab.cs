@@ -21,6 +21,7 @@ partial class Orbit {
         public readonly int Index;
         public int Stage;
         public bool PartyOpen,PartyMade,Sent,Joined;
+        public bool Outside,EmptyPanel,Pending;
         readonly StackPanel root=new StackPanel();
         public SampleLobby(int slot){
             Index=slot;Name="Example"+(slot+1);
@@ -74,7 +75,14 @@ partial class Orbit {
                             ActionButton(menu,"Invite All","wrong-recipient");
                         }
                     }
-                }else if(Sent&&!Joined){
+                }else if(!Joined&&(Outside||EmptyPanel)){
+                    var menu=Section("Party");
+                    if(Outside){
+                        Label(menu,"Not in a party");
+                        ActionButton(menu,"Create Party","wrong-create");
+                    }
+                }
+                if(Index!=0&&!Joined&&(Sent||Pending)){
                     var invitation=Section("Party Invitation");
                     Label(invitation,"From: @"+group[0].Name);
                     ActionButton(invitation,"Accept","accept");
@@ -106,6 +114,62 @@ partial class Orbit {
             if(id=="accept"&&Index>0&&Sent&&!Joined&&peer==0){Joined=true;return true;}
             return false;
         }
+    }
+
+    async Task ReinviteLab(SampleLobby[] test,LobbyPort port,int pid){
+        const int slot=2;
+        var target=test[slot];
+        int invitations=0,acceptances=0,outsideChecks=0;
+        Func<GpoFlow.Step,bool,Task<Result>> inspect=async (step,execute)=>{
+            if(!test.All(x=>x.Inactive())||(step.Slot!=0&&step.Slot!=slot)||
+                (step.Peer>=0&&step.Peer!=(step.Slot==0?slot:0)))throw new InvalidOperationException("Unexpected watch target");
+            if(step.Kind==Op.OutsideParty)outsideChecks++;
+            var item=test[step.Slot];
+            string intended=null;
+            Func<bool> valid=()=>Headless&&Isolated;
+            Action<string,string> sink=(id,payload)=>{
+                if(!execute||intended!=null||payload!=null)throw new InvalidOperationException("Unexpected fixture write");
+                intended=id;
+            };
+            var answer=await Task.Run(()=>port.Route(step,execute,
+                (scope,labels,buttons,secret,act)=>GpoAccessible.TryFixture(item.Handle,pid,valid,scope,labels,buttons,secret,act,sink),
+                delegate(int index,out string server,string[] required){
+                    return GpoAccessible.ReadServerFixture(test[index].Handle,pid,valid,out server,required);
+                }));
+            if(intended!=null){
+                if(step.Kind==Op.Invite&&step.Slot==0&&step.Peer==slot&&intended=="invite-2")invitations++;
+                else if(step.Kind==Op.Accept&&step.Slot==slot&&step.Peer==0&&intended=="accept")acceptances++;
+                else throw new InvalidOperationException("Unexpected invitation recipient");
+                if(answer.ResultCode!=Result.Done||!item.Apply(intended,null,test,step.Peer))
+                    throw new InvalidOperationException("Unconfirmed fixture action");
+                target.Outside=false;
+                test[0].Paint(test);target.Paint(test);
+            }
+            return answer.ResultCode;
+        };
+        Func<GpoReinvite> create=()=>new GpoReinvite(slot,"Sample-A",inspect,CancellationToken.None);
+        var watcher=create();
+        Check(await watcher.Check()==GpoReinvite.State.Present&&invitations==0&&acceptances==0,
+            "Confirmed party membership on both sides causes no new invitation");
+        target.Sent=target.Joined=false;target.Outside=true;
+        test[0].Paint(test);target.Paint(test);
+        Check(await watcher.Check()==GpoReinvite.State.Restored&&outsideChecks>=2&&invitations==1&&acceptances==1&&
+            test.Skip(1).All(x=>x.Joined),"One confirmed exit restores the selected follower once through the fixture sink");
+        Check(await watcher.Check()==GpoReinvite.State.Present&&invitations==1&&acceptances==1,
+            "Membership after restoration does not replay either action");
+
+        // Keep the leader's Invite button available even while the target has a pending offer.
+        // A stale outside label alongside that offer must never authorize a second invitation.
+        var waiting=create();
+        target.Sent=target.Joined=false;target.Outside=target.Pending=true;
+        test[0].Paint(test);target.Paint(test);
+        Check(await waiting.Check()==GpoReinvite.State.Stopped&&invitations==1&&acceptances==1,
+            "An outstanding offer overrides stale outside-party controls without resending or accepting");
+        target.Outside=target.Pending=false;target.EmptyPanel=true;
+        target.Paint(test);
+        var blank=create();
+        Check(await blank.Check()==GpoReinvite.State.Stopped&&invitations==1&&acceptances==1,
+            "An empty party panel is insufficient evidence of an exit");
     }
 
     async Task GpoLab(){
@@ -156,6 +220,8 @@ partial class Orbit {
             Check(arrivals==5&&test.All(x=>x.Stage==5),"All five simulated windows reached one case-sensitive destination");
             Check(members==5&&test[0].PartyMade&&test.Skip(1).All(x=>x.Sent&&x.Joined),
                 "Exactly four addressed invitations and four matching acceptances in the fixture");
+            await ReinviteLab(test,port,pid);
+            Check(requested==5,"The party watcher never requests the private server code");
             Check(test.All(x=>x.Inactive())&&sessions.Count==0&&seen.Count==0&&!IsActive,
                 "Mock activity left the manager and all windows inactive");
             Check(true,"GPO lab complete");

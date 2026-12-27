@@ -139,13 +139,16 @@ partial class Orbit {
             ChoosePartyRoute(PartyRoute.Gpo);await Task.Delay(100);ExampleShot("party-gpo-small.png");
             Check(FivePlace==GpoPlace&&partyRoute==PartyRoute.Gpo&&partyLeaderName==""&&!HasPartyCode,"GPO selection clears prior leader and does not invent a private code");
             gpoGroup.SetTarget(GpoTarget.FirstSea);
-            lobbyMode=LobbyMode.Team;preparedNames=new LobbyNames(list);
+            lobbyMode=LobbyMode.Team;preparedNames=new LobbyNames(list,null,2);
             gpo.Index=1;
             Check(NeedsLobbyCheck(gpo)&&!await CheckPriorMenu(gpo,1),"An isolated menu probe cannot inspect a real client or skip the first check");
             gpo.LobbyChecks=1;
             Check(!NeedsLobbyCheck(gpo)&&!NeedsLobbyCheck(normal),"One successful check permits one queue transition");
             gpo.Index=0;gpo.LobbyChecks=0;
             ExerciseForm(LobbySettings,f=>f.Shot("gpo-automation.png"));
+            Check(CanMinimizePeer(true,2,1)&&CanMinimizePeer(true,2,4)&&!CanMinimizePeer(true,2,0)&&
+                !CanMinimizePeer(true,2,2)&&!CanMinimizePeer(false,2,1)&&!CanMinimizePeer(true,0,1),
+                "Only unrelated windows can be minimized after the initial party check");
             Check(GetLobbyTargets()==null&&!LobbyReady(list)&&!LobbyBusy,"Demonstration cannot acquire a target or skip the missing code");
             Draw();
             Width=1210;Height=812;await Task.Delay(160);ExampleShot("party-gpo.png");
@@ -169,6 +172,15 @@ partial class Orbit {
             gpoGroup.Start();
             plan=gpo;plan.Index=2;Draw();await Task.Delay(90);ExampleShot("party-progress.png");
             Check(!ReadyForPartyStep(gpo)&&!PartyConnectionReady(gpo,null)&&!partyMembers.Any(),"A plan alone cannot give a process control or launch rights");
+            string priorPhase=queuePhase;
+            try{
+                plan.Stopped=true;queuePhase=Browser.GameUnavailable;RefreshFiveCards();
+                Check(fiveTiles.Count(t=>t.State.Text=="GPO недоступна")==1&&
+                    fiveTiles.Single(t=>t.Account==plan.Current.Account).State.ToolTip as string==UnavailableNotice(GpoPlace),
+                    "Unavailable game only changes the current card and does not blame a profile");
+                plan.Stopped=false;RefreshFiveCards();
+                Check(fiveTiles.All(t=>t.State.Text!="GPO недоступна"),"Resuming clears the unavailable badge");
+            }finally{queuePhase=priorPhase;plan.Stopped=false;}
             ReleaseParty(plan);plan=null;
         }finally{
             plan=null;data=original;partyEconomy=false;ClearPartySettings();Save();

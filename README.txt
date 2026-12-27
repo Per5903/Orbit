@@ -1,4 +1,4 @@
-﻿ORBIT 1.13.0-preview.3     Windows x64       Интерфейс на русском языке
+﻿ORBIT 1.13.0-preview.4     Windows x64       Интерфейс на русском языке
 
 Быстрый старт
 1. Распакуйте весь архив в отдельную папку, например в «Документы».
@@ -23,7 +23,8 @@
   RobloxPlayerBeta.exe и RobloxPlayerBeta.dll. Если обычная установка
   не прошла проверку, нужна ровно одна другая проверенная копия.
   Системный обработчик ссылок остаётся без изменений. Если игра недоступна
-  на сайте, код сервера не поможет. Проверьте доступ на сайте Roblox.
+  на сайте, проверьте объявления разработчиков. Во время обновления
+  дождитесь открытия игры. Код VIP понадобится только внутри GPO.
 • Orbit-Quick.exe запрашивает запуск Player с его текущим входом до открытия
   менеджера, если нет открытого клиента и хватает ресурсов. Карточку
   профиля эта команда не выбирает. Для обычной работы используйте Orbit.exe.
@@ -47,7 +48,14 @@
   рендеринга интерфейса доступна команда .\Orbit.exe --gpu-ui
 • «Игры» → «Вместе» открывает профили друзей и заявки на сайте Roblox.
 
-Группа до пяти человек в версии 1.13.0-preview.3
+Карточки и сайт
+• Шрифты Inter и Inter Display встроены в оба приложения Orbit.
+  Отдельная установка не требуется. Лицензия в Inter-LICENSE.txt.
+• «Запуск» показывает игру для следующего запуска. Выберите другую игру
+  стрелкой рядом с «Играть». В окне сайта нажмите процент для сброса масштаба.
+• Выберите 2–5 карточек и нажмите «Мультизапуск» для настройки состава.
+
+Группа до пяти человек в версии 1.13.0-preview.4
 • По правилам Roblox сторонний мультизапуск на одном устройстве запрещён.
   Возможны ограничения аккаунта. Эта сборка экспериментальная.
 • «Ферма» → «Мультизапуск». Выберите от 2 до 5 своих профилей. Проверьте
@@ -83,9 +91,19 @@
   Код хранится в памяти до сброса или выхода. При ручном копировании
   другие программы могут читать буфер. Через 30 секунд Orbit пытается
   очистить только свою копию. Смена направления сбрасывает отметки.
+• Чтобы один твинк возвращал основу, назначьте его лидером, выберите First
+  Sea или Second Sea. В «Авто · выкл» выберите одну основу в разделе
+  «Возвращать основу в пати», затем нажмите «Вход + пати». Проверьте ники.
+  После сбора группы Orbit сверяет эту пару каждые 12 секунд. Держите окна
+  лидера и основы развёрнутыми. Остальные окна можно свернуть.
+  Лидер приглашает один раз после подтверждённого выхода. Основа принимает
+  только от него. До подтверждения возврата повторов нет. При неоднозначном
+  ответе контроль останавливается. «Остановить контроль» доступно в группе.
+  Проверено на модели меню. Работа в самой GPO пока не подтверждена.
 • В ручном режиме отметьте вход на сервер на карточках. У лидера отметьте создание
   пати. «Сбор пати» составляет очередь из тех, кто вошёл и ещё вне пати.
   Отправьте и примите приглашения в самой игре, затем отметьте участников.
+  «Следить за составом» в ручном списке учитывает только ваши отметки.
   Группа Roblox Party и внутриигровая пати GPO работают отдельно.
 • «Экономия фона» действует только в сеансе. Фоновое окно группы может
   свернуться один раз при переходе к другому участнику. GPO автоматически
@@ -118,6 +136,10 @@ Extract all files together. Run Orbit.exe on Windows x64. The user interface
 is in Russian. For a local preview run .\Orbit.exe --demo from PowerShell.
 Orbit verifies the installed Player EXE and DLL. It can select a single
 verified alternative without changing the registered protocol handler.
+When a game is unavailable, check the developer’s announcements. During
+maintenance wait for reopening before trying again. A VIP code is only
+used inside GPO.
+Inter and Inter Display are bundled. See Inter-LICENSE.txt.
 Sign in only through Roblox. The experimental group queue needs a clean start
 with no running Player. Roblox prohibits third-party multi-instance tools
 and may restrict accounts. There is no live performance validation for GPO.
@@ -131,7 +153,13 @@ Real GPO support is unconfirmed. The queue stops if a required control is
 missing. Continue manually if needed. No global input. The code is kept in
 memory until cleared or Orbit exits. Other apps can read a copied code.
 A group link is not saved in the catalog. WebView2 can keep website history.
-Background savings are optional. Minimize GPO windows yourself.
+Select 2–5 cards to open group setup. Запуск is the next game on the card.
+For optional party restoration put the alternate account first. Select
+one main account under Возвращать основу в пати before choosing Вход + пати.
+After formation keep these two windows visible. One invite and acceptance
+per verified departure. No retries on uncertain delivery. Stop with
+Остановить контроль. Manual tracking uses your own marks.
+Background savings are optional. Minimize unrelated windows yourself.
 Protect your local profile folder. Do not send sign-in data with bug reports.
 
 https://github.com/Per5903/Orbit

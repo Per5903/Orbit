@@ -73,8 +73,9 @@ partial class Orbit {
         return !closedApp&&!closingPrompt&&plan==run&&run.Index==index&&run.Opened==b&&b.IsVisible&&!pausedByUser&&epoch==pauseEpoch&&!run.Stopped;
     }
     internal static string UnavailableNotice(string place){
-        return "Roblox сообщает, что игра недоступна для этого входа."+
-            (place==GpoPlace?" Код приватки ещё не нужен.":"");
+        // Title-Unavailable describes the game page. It does not identify a cause.
+        return place==GpoPlace?"GPO сейчас недоступна. Возможно, идёт обновление. Код VIP пока не нужен.":
+            "Игра сейчас недоступна. Проверьте объявления разработчиков.";
     }
     bool StopUnavailable(Journey run,string result,string prefix){
         if(result!=Browser.GameUnavailable||run.Requested)return false;

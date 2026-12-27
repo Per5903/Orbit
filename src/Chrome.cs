@@ -118,6 +118,7 @@ partial class Ui {
             if(Orbit.Demo)label.Foreground=B(Mint);
         }
         else if(this is Form)label.Text="Orbit";
+        else if(this is Browser)label.Text="Orbit   ·   Сайт Roblox";
         else label.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Title"){Source=this});
         label.Margin=new Thickness(8,0,12,0);
         var detail=new DockPanel();

@@ -21,9 +21,11 @@ partial class Ui : Window {
         }
         return brush;
     }
+    internal static readonly FontFamily InterfaceType=new FontFamily(new Uri("pack://application:,,,/"),"./fonts/#Inter");
+    internal static readonly FontFamily HeadingType=new FontFamily(new Uri("pack://application:,,,/"),"./fonts/#Inter Display");
     public Ui(){
         InstallFrame();
-        Background=B(Bg); Foreground=B(White); FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize=14;
+        Background=B(Bg); Foreground=B(White); FontFamily=InterfaceType; FontSize=14;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; UseLayoutRounding=true;
         if(Orbit.Headless){
             ShowActivated=false;ShowInTaskbar=false;Topmost=false;
@@ -34,6 +36,7 @@ partial class Ui : Window {
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
         // App scope also reaches the popup trees created for hints and drop-downs.
         var resources=Application.Current==null?Resources:Application.Current.Resources;
+        if(!resources.Contains("OrbitFont"))resources.Add("OrbitFont",InterfaceType);
         if(!resources.MergedDictionaries.Contains(theme))resources.MergedDictionaries.Add(theme);
     }
 
@@ -99,7 +102,7 @@ partial class Ui : Window {
       <Style TargetType='ToolTip'>
         <Setter Property='MaxWidth' Value='360'/>
         <Setter Property='Foreground' Value='#F5F5FC'/>
-        <Setter Property='FontFamily' Value='Segoe UI Variable Text, Segoe UI'/>
+        <Setter Property='FontFamily' Value='{DynamicResource OrbitFont}'/>
         <Setter Property='FontSize' Value='13'/>
         <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ToolTip'>
           <Border CornerRadius='7' Background='#21232F' BorderBrush='#3B3D51' BorderThickness='1' Padding='11,7'>
@@ -223,7 +226,10 @@ partial class Ui : Window {
       </Style>
     </ResourceDictionary>");
     public static TextBlock T(string s,double size=14,string color=White,bool bold=false){
-        return new TextBlock{Text=s,FontSize=size,Foreground=B(color),FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
+        bool heading=bold&&size>=20;
+        return new TextBlock{Text=s,FontSize=size,FontFamily=heading?HeadingType:InterfaceType,Foreground=B(color),
+            FontWeight=heading?FontWeights.Bold:bold?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center,
+            TextTrimming=TextTrimming.CharacterEllipsis};
     }
     public static Button Btn(string label,Action action,string bg=Line,string fg=White){
         if(bg=="#7057EE")bg="#6952DF";

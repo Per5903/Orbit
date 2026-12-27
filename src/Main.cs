@@ -23,6 +23,7 @@ partial class Orbit : Ui {
     TextBlock title=T("",28,White,true),sub=T("",13,Muted),notice=T("",13,Muted),live=T("",13,Mint,true);
     Button add,launch;
     DockPanel tools=new DockPanel();
+    readonly Border accountSelection=new Border{Visibility=Visibility.Collapsed,Margin=new Thickness(0,0,0,12)};
     ScrollViewer scroll;
     string tab="Все аккаунты",group=null,last="";
     int filter;
@@ -76,6 +77,7 @@ partial class Orbit : Ui {
         var head=Split(Col(title,sub),Row(views,windowActions,add));head.Margin=new Thickness(0,0,0,14);Put(main,head,Dock.Top);
         Put(main,tabsFrame,Dock.Top);
         tools.Margin=new Thickness(0,0,0,16);Put(main,tools,Dock.Top);
+        Put(main,accountSelection,Dock.Top);
         InitSearch();search.TextChanged+=delegate{watermark.Visibility=search.Text==""?Visibility.Visible:Visibility.Collapsed;page=0;scroll.ScrollToTop();Draw();};search.ToolTip="Поиск по нику, группе или заметке   •   Ctrl + F";
         notice.Margin=new Thickness(0,9,0,0);notice.Visibility=Visibility.Collapsed;
         notice.TextWrapping=TextWrapping.Wrap;notice.MaxHeight=60;
@@ -196,6 +198,7 @@ partial class Orbit : Ui {
         if(WindowState==WindowState.Minimized&&IsLoaded){deferredView=true;return;}
         BeginSkinView();
         bool reuseSearch=tools.Children.Contains(searchFrame)&&(tab=="Все аккаунты"||tab=="Избранное"||tab=="Группа"||tab==FarmTab);
+        accountSelection.Child=null;accountSelection.Visibility=Visibility.Collapsed;sub.Visibility=Visibility.Visible;
         Sidebar();ClearPage(reuseSearch);SectionTabs();RefreshWatermark();
         title.Text=group==null?tab:GroupLabel(group);title.ToolTip=title.Text;
         tileGrid=null;views.Visibility=Visibility.Collapsed;add.Visibility=Visibility.Collapsed;
@@ -216,7 +219,9 @@ partial class Orbit : Ui {
         views.Visibility=Visibility.Visible;BuildViews();
         var rows=VisibleProfiles().ToList();
         marked.IntersectWith(rows.Select(p=>p.Key));
-        sub.Text="Показано "+rows.Count+" из "+data.Profiles.Count+"    ·    Открыто на сайте "+sessions.Count;
+        sub.Text=rows.Count==data.Profiles.Count?"":"Показано "+rows.Count+" из "+data.Profiles.Count;
+        if(sessions.Count>0)sub.Text+=(sub.Text==""?"":"    ·    ")+"Открыто на сайте "+sessions.Count;
+        if(sub.Text=="")sub.Visibility=Visibility.Collapsed;
         var statusFilter=Btn(new[]{"Все статусы","Сайт открыт","С окном","Новые"}[filter]+"  ⌄",delegate{
             var f=new Form(this,"Фильтр аккаунтов","Выберите состояние профиля");
             var list=new[]{"Все статусы","Сайт открыт","Привязано окно Player","Ещё не открывали"};
@@ -231,9 +236,25 @@ partial class Orbit : Ui {
         choose.IsEnabled=rows.Count>0;
         var actions=Row(statusFilter,sort,choose);
         if(marked.Count>0){
-            var together=Btn("Вместе",ShowTogether,"#352D50","#D7CBFF");together.ToolTip="Игра и друзья   ·   Ctrl + J";
-            var batch=Btn("Действия  ·  "+marked.Count,Batch,"#6952DF");
-            together.Margin=batch.Margin=new Thickness(8,0,0,0);actions.Children.Add(together);actions.Children.Add(batch);
+            var cancel=IconButton("\uE8BB","Снять выбор",()=>{marked.Clear();Draw();},"Transparent","#DDD6F2",13);
+            var info=Row(cancel,T("Выбрано   "+marked.Count,13,"#ECE7FF",true));
+            var together=LabelButton("\uE902","Вместе",ShowTogether,"Transparent","#DBD1FF");
+            together.ToolTip="Игра и друзья   ·   Ctrl + J";
+            var batch=Btn("Действия",Batch,"#4A4072");
+            var commands=Row(together,batch);
+            if(marked.Count>=2&&marked.Count<=5){
+                var multi=LabelButton("\uE8B1","Мультизапуск",delegate{
+                    if(PlayingBusy()){notice.Text="Завершите текущую операцию.";return;}
+                    var list=data.Profiles.Where(p=>marked.Contains(p.Key)).ToList();
+                    if(!ValidRoster(list))return;
+                    SetRoster(list);Navigate(FiveTab);
+                },"#6952DF");
+                multi.IsEnabled=!gpoGroup.Active;
+                multi.ToolTip="Перейти к составу группы. Запуск после подтверждения.";
+                multi.Margin=new Thickness(8,0,0,0);commands.Children.Add(multi);
+            }
+            accountSelection.Child=Framed(Split(info,commands),"#211E32",6,10,"#3E3658");
+            accountSelection.Visibility=Visibility.Visible;
         }
         actions.Margin=new Thickness(10,0,0,0);AttachSearch(actions);
         if(rows.Count==0){
@@ -435,7 +456,7 @@ partial class Orbit : Ui {
     }
     bool Open(Profile p,string page,bool approved=false,bool planned=false){
         if(DemoBlocked())return false;
-        if(LobbyBusy){notice.Text="Идёт автовход GPO.";return false;}
+        if(LobbyBusy){notice.Text=watchingMain?"Сначала остановите контроль пати GPO.":"Идёт автовход GPO.";return false;}
         if(!planned&&plan!=null&&(page!="home"||plan.GroupRun)){Warn("Закончите текущий запуск в разделе «Вместе».");return false;}
         if(sampling!=null||comparison!=null){Warn("Завершите замер перед открытием страницы.");return false;}
         if(pausedByUser&&(!sessions.ContainsKey(p.Key)||page!="home")){Warn("Открытие приостановлено. Продолжите проверку в уже открытом окне.");return false;}

@@ -84,16 +84,29 @@ $flags = @(
     '/r:System.Security.dll', '/r:System.Net.Http.dll',
     "/r:$output\Microsoft.Web.WebView2.Core.dll", "/r:$output\Microsoft.Web.WebView2.Wpf.dll"
 ) + $references
+# WPF's pack URI resolver expects lower-case paths in <assembly>.g.resources.
+# Store the same three static typefaces in each executable. Never install fonts.
+$fontSource = Join-Path $source 'fonts'
+$fontPack = Join-Path $work 'OrbitFonts.resources'
+$resources = [Resources.ResourceWriter]::new($fontPack)
+try {
+    foreach ($font in @('Inter-Regular.ttf','Inter-SemiBold.ttf','InterDisplay-Bold.ttf')) {
+        $stream = [IO.File]::OpenRead((Join-Path $fontSource $font))
+        $resources.AddResource(('fonts/' + $font.ToLowerInvariant()),$stream,$true)
+    }
+} finally { $resources.Dispose() }
 Push-Location -LiteralPath $source
 try {
     $files = @(Get-ChildItem -LiteralPath $source -Filter '*.cs' -File | Sort-Object Name | ForEach-Object { '.\' + $_.Name })
     foreach ($exe in @('Orbit.exe','Orbit-Quick.exe')) {
-        $options = $flags + @("/out:$output\$exe")
+        $assembly = [IO.Path]::GetFileNameWithoutExtension($exe)
+        $options = $flags + @("/out:$output\$exe", "/resource:$fontPack,$assembly.g.resources")
         if ($exe -eq 'Orbit-Quick.exe') { $options += '/define:QUICK' }
         & $compiler @options @files
         if ($LASTEXITCODE -ne 0) { throw "Compilation failed for $exe" }
     }
 } finally { Pop-Location }
+Copy-Item -LiteralPath (Join-Path $fontSource 'Inter-LICENSE.txt') -Destination $output -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.txt') -Destination $output -Force
 
 function Invoke-OrbitTest {

@@ -38,17 +38,28 @@ partial class Orbit {
     string lobbyStatus="";
     GpoWindow[] activeLobby;
     long freshUntil;
+    static bool CanMinimizePeer(bool watching,int main,int slot){
+        return watching&&main>0&&slot>0&&slot!=main;
+    }
     void CheckLobbyState(){
         if(menuStop!=null&&(plan==null||!StillChecking(plan,plan.Index)))menuStop.Cancel();
         if(!LobbyBusy||activeLobby==null)return;
-        if(!CurrentLobby(activeLobby,gpoGroup.Target)||activeLobby.Any(w=>!w.Same())){StopLobby();return;}
+        if(!CurrentLobby(activeLobby,gpoGroup.Target)){StopLobby();return;}
+        for(int i=0;i<activeLobby.Length;i++){
+            // Keep checking every enrolled identity, but the observer only
+            // needs the two windows participating in this invitation visible.
+            if(!activeLobby[i].Same(CanMinimizePeer(watchingMain,lobbyNames.MainSlot,i))){StopLobby();return;}
+        }
         Interlocked.Exchange(ref freshUntil,Stopwatch.GetTimestamp()+4L*Stopwatch.Frequency);
     }
     TextBlock lobbyLine;
     Task activeRead;
     sealed class LobbyNames {
         readonly string[] keys,names,accounts;
-        public LobbyNames(IList<Profile> list,string[] aliases=null){
+        public readonly int MainSlot;
+        public LobbyNames(IList<Profile> list,string[] aliases=null,int mainSlot=0){
+            if(mainSlot<0||mainSlot!=0&&mainSlot>=list.Count)throw new ArgumentException();
+            MainSlot=mainSlot;
             keys=list.Select(p=>p.Key).ToArray();names=list.Select(p=>p.Name).ToArray();
             if(aliases!=null&&(aliases.Length!=keys.Length||aliases.Any(n=>!InviteNick(n))||
                 aliases.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=keys.Length))throw new ArgumentException();
@@ -73,7 +84,8 @@ partial class Orbit {
     }
     void LobbySettings(){
         if(PlayingBusy()||partyRoute!=PartyRoute.Gpo||gpoGroup.Active)return;
-        var f=new Form(this,"Автовход в GPO","Эксперимент для одной группы. Сначала выберите направление и введите код в Orbit. Запуск начнётся только после подтверждения состава.");
+        var f=new Form(this,"Автовход в GPO","Выберите режим для этой группы. Перед запуском Orbit попросит подтвердить состав.");
+        f.Width=590;
         var title=Split(T(GpoTargetLabel(),15,White,true),T(HasPartyCode?"Код готов":"Нужен код",13,HasPartyCode?Mint:"#FFCE91"));
         Gap(f.Body,Framed(title,"#211E31",12,11),15,4);
         var list=Roster(data);var fields=new List<TextBox>();
@@ -89,7 +101,39 @@ partial class Orbit {
         names.ToolTip="При несовпадении подписи задайте настоящий @ник для этого запуска. Карточка не изменится.";
         Gap(f.Body,names,12,4);
         Gap(f.Body,Wrapped("Если подпись отличается от @ника в игре, укажите его выше только для этого запуска.",12),4,2);
+        int mainSlot=lobbyMode==LobbyMode.Team&&preparedNames!=null&&preparedNames.Same(list)?preparedNames.MainSlot:0;
         foreach(LobbyMode m in new[]{LobbyMode.Off,LobbyMode.Server,LobbyMode.Team}){
+            if(m==LobbyMode.Team&&CanUseLobby(m,gpoGroup.Target)&&ValidRoster(list)){
+                var panel=new StackPanel();
+                var options=new WrapPanel();
+                var choices=new List<Button>();
+                var help=Wrapped("",12,"#CCC8E4");
+                Func<int,string> nick=slot=>Storage.NickOnly(fields[slot].Text);
+                Action<int> select=slot=>{
+                    mainSlot=slot;
+                    for(int i=0;i<choices.Count;i++)choices[i].Background=B(i==slot?"#564391":"#292B3B");
+                    help.Text=slot==0?"Выберите основу, чтобы лидер снова пригласил её после выхода из пати.":
+                        "@"+nick(0)+"  →  @"+nick(slot)+"   ·   Одно приглашение после каждого подтверждённого выхода. Основа примет его автоматически.";
+                };
+                for(int i=0;i<list.Count;i++){
+                    int slot=i;
+                    var item=Btn(i==0?"Выкл":"@"+list[i].Name,()=>select(slot));
+                    item.FontSize=12;item.Padding=new Thickness(10,6,10,6);item.Margin=new Thickness(0,0,6,5);
+                    options.Children.Add(item);choices.Add(item);
+                }
+                for(int i=0;i<fields.Count;i++){
+                    int slot=i;
+                    if(i>0)choices[i].Content="@"+nick(i);
+                    fields[i].TextChanged+=delegate{
+                        if(slot>0)choices[slot].Content="@"+nick(slot);
+                        select(mainSlot);
+                    };
+                }
+                select(mainSlot);
+                panel.Children.Add(Split(T("Возвращать основу в пати",14,White,true),T("Только для «Вход + пати»",12,Mint)));
+                Gap(panel,options,9);Gap(panel,help,2);
+                Gap(f.Body,Framed(panel,"#1C1D2C",12,10),14,2);
+            }
             LobbyMode pick=m;
             var hint=m==LobbyMode.Off?"Ввод кода, выбор мира и приглашения вручную.":
                 m==LobbyMode.Server?"Сначала лидер, затем остальные. Сверка сервера по ID.":
@@ -99,7 +143,7 @@ partial class Orbit {
                     if(!ValidRoster(list)||!list.SequenceEqual(Roster(data))){
                         f.Warn("Сначала выберите 2–5 карточек.");return;
                     }
-                    try{preparedNames=new LobbyNames(list,fields.Select(x=>Storage.NickOnly(x.Text)).ToArray());}
+                    try{preparedNames=new LobbyNames(list,fields.Select(x=>Storage.NickOnly(x.Text)).ToArray(),pick==LobbyMode.Team?mainSlot:0);}
                     catch(ArgumentException){names.IsExpanded=true;f.Warn("Укажите разные @ники Roblox, без лишних символов.");return;}
                 }else preparedNames=null;
                 lobbyMode=pick;f.Close();Draw();
@@ -297,6 +341,7 @@ partial class Orbit {
     async void BeginLobby(){
         if(Isolated||testingMode||closedApp||LobbyBusy||lobbyMode==LobbyMode.Off||!HasPartyCode||partyRoute!=PartyRoute.Gpo)return;
         var world=gpoGroup.Target;bool team=lobbyMode==LobbyMode.Team;
+        int mainSlot=team&&lobbyNames!=null?lobbyNames.MainSlot:0;
         if(!CanUseLobby(lobbyMode,world))return;
         lobbyMode=LobbyMode.Off;preparedNames=null;
         var source=gpoStop=new CancellationTokenSource(TimeSpan.FromMinutes(6));
@@ -318,16 +363,21 @@ partial class Orbit {
             },cancel);
             Draw();
             completed=await flow.Run();
-            if(completed)ReportLobby(team?"Сервер и состав пати подтверждены во всех окнах.":"Все участники на сервере лидера.");
+            if(completed&&mainSlot>0){
+                cancel.ThrowIfCancellationRequested();
+                source.CancelAfter(Timeout.Infinite);
+                code.Dispose();code=null;
+                await WatchMain(group,world,port,mainSlot,flow.Current.Server,cancel);
+            }else if(completed)ReportLobby(team?"Сервер и состав пати подтверждены во всех окнах.":"Все участники на сервере лидера.");
             else ReportLobby(flow.Error??("Стоп   ·   "+lobbyStatus));
         }catch(TimeoutException){
             ReportLobby("Окно не ответило. Последнее действие не повторяется.");
         }catch(OperationCanceledException){
-            ReportLobby("Автовход остановлен. Проверьте уже выполненные шаги в GPO.");
+            ReportLobby(watchingMain?"Контроль пати остановлен. Проверьте состав в GPO.":"Автовход остановлен. Проверьте уже выполненные шаги в GPO.");
         }catch(Exception){
-            ReportLobby("Автовход прерван. Повторных действий не было.");
+            ReportLobby(watchingMain?"Контроль пати прерван. Сверьте состав вручную.":"Автовход прерван. Повторных действий не было.");
         }finally{
-            source.Cancel();activeLobby=null;
+            source.Cancel();activeLobby=null;watchingMain=false;
             Interlocked.Exchange(ref freshUntil,0L);
             if(!completed)gpoGroup.ClearMarks();
             if(code!=null)code.Dispose();

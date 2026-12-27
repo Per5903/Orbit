@@ -124,7 +124,8 @@ partial class Orbit {
             bool online=!lost&&key!=null&&ServerConfirmed(key);
             if(online)connected++;
             bool front=online&&sample.State==PlayWindowState.Foreground;
-            string text=lost?"Связь потеряна":front?"В фокусе":online?"В игре":
+            bool unavailable=active&&run.Stopped&&key==null&&queuePhase==Browser.GameUnavailable;
+            string text=unavailable?(run.Place==GpoPlace?"GPO недоступна":"Игра недоступна"):lost?"Связь потеряна":front?"В фокусе":online?"В игре":
                 active&&pausedByUser?"Пауза":key!=null?(active?"Подключение":"Окно открыто"):
                 active&&run.Requested?"Запуск Player":active&&run.Opened==null?"Ожидание":
                 active?(run.Fast&&run.Opened.Quiet?"Запуск":"На сайте"):
@@ -134,13 +135,13 @@ partial class Orbit {
                     run!=null?"Меню GPO":"Проверьте вход";
                 lost=false;online=gpoGroup.OnServer(p.Key);
             }
-            string color=lost?"#FFA7AE":online?Mint:active?"#D1BEFF":key!=null?"#FFD398":Muted;
+            string color=unavailable?"#FFD398":lost?"#FFA7AE":online?Mint:active?"#D1BEFF":key!=null?"#FFD398":Muted;
             tile.State.Text=text;
             tile.State.Foreground=B(color);
             tile.Indicator.Background=B(color);
             tile.Frame.BorderBrush=B(lost?"#86434F":active?"#9B7DF4":front?"#54C5AA":online?"#2D615B":"#2D303D");
             tile.Frame.Background=B(lost?"#2A1D29":active?"#29213F":online?"#152625":PanelBg);
-            tile.State.ToolTip=key==null?text:text+"  ·  PID "+seen[key];
+            tile.State.ToolTip=unavailable?UnavailableNotice(run.Place):key==null?text:text+"  ·  PID "+seen[key];
         }
         sub.Text="Выбрано   "+fiveTiles.Count+" / 5      ·      Открыто окон   "+opened+
             (partyRoute==PartyRoute.Gpo?"      ·      Отметки входа   "+gpoGroup.Arrived+

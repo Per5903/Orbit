@@ -16,7 +16,7 @@ partial class Orbit {
     }
     void ChangeCadence(bool background){
         var period=TimeSpan.FromSeconds(PollPeriod(background,sampling!=null||comparison!=null,
-            plan!=null||busy||queueRunning||flight.Pending||sessions.Count!=0||
+            plan!=null||busy||LobbyBusy||queueRunning||flight.Pending||sessions.Count!=0||
             restorePending||webLife.Draining!=0||meter.GraceKey!=""||pausedByUser||playerDialogOpen,
             mini!=null,pressure.Active||meter.Pool.Alert));
         if(timer.Interval!=period)timer.Interval=period;

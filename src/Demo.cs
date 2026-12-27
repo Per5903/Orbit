@@ -56,6 +56,10 @@ partial class Orbit {
         }
         try{
             var p=data.Profiles[0];
+            System.Windows.Media.GlyphTypeface embedded;
+            if(!new System.Windows.Media.Typeface(InterfaceType,System.Windows.FontStyles.Normal,System.Windows.FontWeights.Normal,System.Windows.FontStretches.Normal)
+                .TryGetGlyphTypeface(out embedded)||embedded.FontUri.Scheme!="pack")
+                throw new InvalidOperationException("The embedded UI typeface is unavailable.");
             bool blocked=!Open(p,"home");
             StartCard(p,Bee);OpenNative(Bee);StartJourney();Launch();
             Navigate(FarmTab);IncrementFarm(new[]{p});UndoFarm();Navigate("Все аккаунты");

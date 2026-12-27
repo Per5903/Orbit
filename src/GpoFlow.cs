@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 internal sealed class GpoFlow {
     internal enum Op {
         Menu, Open, CheckField, CheckJoin, Fill, Join, Destination, PickServer,
-        World, OpenParty, CreateParty, LeaderParty, Invite, Accept, Membership, Finished
+        World, OpenParty, CreateParty, LeaderParty, Invite, Accept, Membership, OutsideParty, Finished
     }
     internal sealed class Step {
         public readonly int Slot,Peer;
@@ -89,7 +89,7 @@ internal sealed class GpoFlow {
             if(!await Send(i,Op.World))return false;
             if(party&&!await Send(i,i==0?Op.LeaderParty:Op.Membership,i==0?-1:0))return false;
         }
-        Current=new Step(0,Op.Finished,-1,null);
+        Current=new Step(0,Op.Finished,-1,server);
         return true;
     }
 }

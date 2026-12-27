@@ -1,8 +1,12 @@
 # Orbit
 
-**1.13.0-preview.3** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
+**1.13.0-preview.4** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
+
+В **Аккаунтах** отметьте 2–5 карточек и нажмите **Мультизапуск** для настройки группы. Подпись «Запуск» показывает игру для следующего запуска. Историю посещений она не ведёт. В окне сайта доступны навигация, масштаб и общая пауза. **Возвращать основу в пати** в GPO работает в экспериментальном режиме и требует доступного меню. Совместимость с игрой пока не подтверждена.
 
 В этой версии можно выбрать Grand Piece Online из карточки и проверить меню на одном клиенте. Orbit проверяет подписи Player EXE и DLL. Если зарегистрированный Player не прошёл проверку, Orbit выберет другую установку только при наличии ровно одной проверенной альтернативы. Реестр Windows не меняется.
+
+Select 2–5 cards and choose **Мультизапуск** to prepare a group. The game beside **Запуск** is the next launch destination. The profile browser has navigation and zoom controls. Optional party restoration targets one member and depends on accessible game controls. It has only been tested on simulated windows.
 
 This preview adds a single-client menu check and a Grand Piece Online shortcut. It verifies both Player files and requires a unique verified alternative if the registered installation fails validation. It leaves Windows protocol settings unchanged.
 
@@ -20,6 +24,8 @@ This preview adds a single-client menu check and a Grand Piece Online shortcut. 
 Соберите свои профили и игры в одном окне. Orbit помогает переходить к игре через официальный Roblox Player, отслеживать личные задачи и измерять нагрузку во время игры. Приложение работает локально. Отдельная регистрация в Orbit не нужна.
 
 ![Карточки вымышленных профилей в Orbit](docs/accounts.png)
+
+![Панель сайта Roblox с управлением масштабом и запуском игры](docs/profile-browser.png)
 
 ## Начало работы
 

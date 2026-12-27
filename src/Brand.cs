@@ -39,10 +39,10 @@ partial class Orbit {
     FrameworkElement Brand(){
         var mark=new Image{Source=OrbitMark(false),Width=40,Height=40};
         var label=new Image{Source=OrbitLetters(),Width=64,VerticalAlignment=VerticalAlignment.Center};
-        var version=Box(T("1.13 β3",11,"#D0C2FF",true),"#302844",0,6);
+        var version=Box(T("1.13 β4",11,"#D0C2FF",true),"#302844",0,6);
         version.Padding=new Thickness(6,2,6,3);version.VerticalAlignment=VerticalAlignment.Center;
         var brand=Row(mark,label,version);
-        System.Windows.Automation.AutomationProperties.SetName(brand,"Orbit 1.13 beta 3");
+        System.Windows.Automation.AutomationProperties.SetName(brand,"Orbit 1.13 beta 4");
         return brand;
     }
 }
