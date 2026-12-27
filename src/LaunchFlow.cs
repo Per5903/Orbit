@@ -32,6 +32,11 @@ internal sealed class LaunchFlight {
         WindowTimeout=35;Before=before.ToArray();Owner=owner;Started=time;NativeId=nativeId;NativeKey=nativeKey;
         Active=true;Detected="";SeenAt=0;return true;
     }
+    public bool DispatchFailed(string owner,bool beforeStart){
+        if(!Active||Owner!=owner)return false;
+        if(beforeStart&&NativeId==0&&NativeKey==""&&Detected==""){Reset();return true;}
+        Ambiguous();return false;
+    }
     public void Ambiguous(){Active=false;Unclear=true;}
     public void Reset(){Active=Unclear=false;Before=new string[0];Owner=Detected=NativeKey="";NativeId=0;}
     public bool Observe(string[] now,double time,bool reliable,bool dialog){
@@ -160,15 +165,31 @@ partial class Orbit {
         stableLaunchSamples=0;launchStamp=meter.SampleStamp;
         launches.Begin(elapsed.Elapsed.TotalSeconds);
     }
+    bool closingPrompt;
+    void AbortDispatch(Browser b,string owner,bool definite){
+        if(!flight.Active||flight.Owner!=owner)return;
+        var run=plan;
+        bool refused=flight.DispatchFailed(owner,definite);
+        if(refused)launches.Break();
+        if(run==null||run.Opened!=b||!run.Fast)return;
+        run.Stopped=true;b.CancelAuto();
+        Dispatcher.BeginInvoke(new Action(delegate{
+            if(closedApp||plan!=run||run.Opened!=b)return;
+            EndJourney(false);
+            notice.Text=refused?"Состав окон изменился. Запрос не отправлен.":
+                "Не удалось подтвердить отправку. Проверьте Player перед новым запуском.";
+        }));
+    }
     string AuthorizeWebsite(Browser b,string key){
         // Runs inside LaunchingExternalUriScheme. Only consult published samples, no process scans or URI storage.
         Browser known;
-        if(closedApp||testingMode||pausedByUser||playerDialogOpen||!sessions.TryGetValue(key,out known)||known!=b)return "Запуск на паузе";
+        if(closedApp||closingPrompt||testingMode||pausedByUser||playerDialogOpen||!sessions.TryGetValue(key,out known)||known!=b)return "Запуск на паузе";
         if(plan!=null&&(plan.Opened!=b||plan.Current.Account.Key!=key))return "Активен другой шаг";
         if(plan!=null&&plan.Five){
-            if(!plan.Solo||stableKeys.Length!=0||resources!=null&&resources.Idle.Count>0)return "На этом ПК уже есть открытый Player";
+            if((plan.Solo?stableKeys.Length!=0:!ReadyForPartyStep(plan))||resources!=null&&resources.Idle.Count>0)
+                return "Проверьте состав окон Player.";
             if(plan.Fast){
-                if(plan.Requested||plan.Stopped&&b.Quiet||b.Quiet&&!b.PlayAttempted)return "Запуск не разрешён для этого этапа";
+                if(plan.Requested||plan.Stopped||b.Quiet&&!b.PlayAttempted)return "Запуск не разрешён для этого этапа";
                 if(!ExactWindows(plan.Expected,stableKeys)||PreviousIssue(plan)!="")return "Проверьте предыдущие окна и подключения.";
             }
             if(plan.Requested&&!flight.Pending&&stableKeys.Contains(flight.Detected))return "Окно уже открыто. Проверьте игру и нажмите «Я в игре»";
@@ -202,7 +223,7 @@ partial class Orbit {
         double start=elapsed.Elapsed.TotalSeconds;
         int index=run.Index;
         try{
-            while(!closedApp&&IsVisible&&plan==run&&index==run.Index&&run.Opened==null&&!pausedByUser&&!run.Stopped){
+            while(!closedApp&&!closingPrompt&&IsVisible&&plan==run&&index==run.Index&&run.Opened==null&&!pausedByUser&&!run.Stopped){
                 var prior=PreviousIssue(run);
                 if(prior!=""){StopDirect(run,"previous",prior,false);return;}
                 string why=HoldLaunch(sessions.Count,true,true);

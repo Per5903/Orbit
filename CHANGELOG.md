@@ -1,5 +1,15 @@
 # Release history
 
+## 1.13.0-preview.1 (local, unreleased)
+
+- Added an experimental queue for two through five selected profiles with a clean start, a leader, a shared Roblox invitation option and a guided GPO menu.
+- Added separate manual world and party checks, temporary code handling and a local invitation list. The assistant does not submit the GPO code or send invitations.
+- Share one process counter sample across the dashboard, RAM details and benchmark. Keep independent CPU histories.
+- Stop on ambiguous launches, changed membership or sign-in limits. Protect the active window and the leader from temporary group settings.
+- No live five-player GPO validation. Read the [rules and limitations](docs/party.md#english) before use.
+
+В этой сборке есть очередь на 2–5 профилей, выбор лидера, общая ссылка и подсказки для GPO. Сервер и пати подтверждаются в игре вручную. Замер нагрузки пяти клиентов в GPO пока не проводился. [Подробнее](docs/party.md).
+
 ## 1.12.0
 
 First public Windows x64 release.

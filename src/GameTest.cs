@@ -110,27 +110,37 @@ partial class Orbit {
         }
         double t=sampling.Elapsed.TotalSeconds;
         if(t<15){testResult="Стабилизация нагрузки   ·   "+Math.Ceiling(15-t)+" с";RefreshGameTest();return;}
-        if(testMeter==null){
-            testMeter=new LoadMeter();
-            testMeter.Update(wins,false,"",null,true);
+        var counters=meter.CurrentCounters;
+        if(counters==null)return; // A UI update between sample boundaries.
+        bool first=testMeter==null;
+        if(first)testMeter=new LoadMeter();
+        if(!meter.SystemFresh||!meter.RamReady||!meter.PlayerCpuReady||resources==null||!resources.Complete||
+           resources.Stamp!=counters.Stamp||!resources.Game.Complete||resources.Game.Count!=Target||
+           wins.Length!=Target||!testMeter.TryRecordTest(meter,counters,seen)){
+            StopTest("Данные Player неполны. Проверьте состав окон и повторите замер.");return;
+        }
+        if(first){
             RefreshGameGpu();
             priorStamp=firstStamp=testMeter.SampleStamp;roles.Boundary();
             testResult="Начало замера. Получаем первый интервал…";RefreshGameTest();return;
         }
-        if(Stopwatch.GetTimestamp()-priorStamp<LoadMeter.PollTicks)return;
-        testMeter.Update(wins,false,"",null,true);
         long stamp=testMeter.SampleStamp;
         if(stamp==priorStamp)return;
         double dt=(stamp-priorStamp)/(double)Stopwatch.Frequency;
         double duration=(stamp-firstStamp)/(double)Stopwatch.Frequency;
-        if(dt<=0||dt>6||!testMeter.RamReady||!testMeter.SystemFresh||!testMeter.PlayerCpuReady||testMeter.Details.Count!=Target||testMeter.PlayerCpu>101){
+        if(dt<=0||dt>6||!testMeter.RamReady||!testMeter.SystemFresh||!testMeter.PlayerCpuReady||testMeter.PlayerCpu>101){
             StopTest("Пропуск данных счётчиков. Проверьте окна и повторите замер без сна компьютера.");return;
         }
         priorStamp=stamp;
         roles.Boundary();
         double? focus=null;
-        if(!roles.Transition&&roles.Foreground.HasValue&&roles.Foreground.Value<=wins.Length){
-            double rate=testMeter.CpuFor(WindowKey(wins[roles.Foreground.Value-1]));
+        if(!roles.Transition&&roles.Foreground.HasValue&&roles.Foreground.Value>0&&roles.Foreground.Value<=wins.Length){
+            int index=roles.Foreground.Value-1;
+            WindowCounters.Reading row;
+            if(!counters.TryGet(index,wins[index].Id,stamp,out row)){
+                StopTest("Состав окон изменился. Повторите замер.");return;
+            }
+            double rate=testMeter.CpuFor(row.Key);
             if(rate>=0)focus=Math.Round(rate,3);
         }
         var state=resources;
@@ -140,9 +150,9 @@ partial class Orbit {
             systemCPU=Math.Round(testMeter.Cpu,3),playerCPU=Math.Round(testMeter.PlayerCpu,3),
             activeSlot=roles.Foreground,minimizedBits=roles.MinimizedBits,transition=roles.Transition,
             foregroundCPU=focus,backgroundCPU=roles.Transition?null:(double?)Math.Max(0,Math.Round(testMeter.PlayerCpu-(focus??0),3)),
-            managedWindows=wins.Count(p=>MayManage(WindowKey(p))),effectiveEcoreWindows=meter.EfficientWindows,
-            quietTimerWindows=meter.TimerWindows,memoryPriorityWindows=wins.Count(p=>meter.HasLowMemory(WindowKey(p))),
-            ecoWindows=wins.Count(p=>meter.EcoApplied(WindowKey(p))),
+            managedWindows=seen.Keys.Count(key=>MayManage(key)),effectiveEcoreWindows=meter.EfficientWindows,
+            quietTimerWindows=meter.TimerWindows,memoryPriorityWindows=seen.Keys.Count(key=>meter.HasLowMemory(key)),
+            ecoWindows=seen.Keys.Count(key=>meter.EcoApplied(key)),
             pooledWindows=meter.PoolComplete?(int?)meter.Pool.Windows:null,
             pooledBits=meter.PoolComplete?(int?)meter.PoolFlags:null,
             poolLoad=roles.Transition||!meter.Pool.Load.HasValue||!current?null:(double?)Math.Round(meter.Pool.Load.Value,2),

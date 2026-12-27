@@ -31,8 +31,9 @@ partial class Orbit {
         }
         var art=new Viewbox{Stretch=Stretch.Uniform,Child=portrait,MaxHeight=152};
         var space=new Grid();space.Children.Add(art);
-        var number=Box(FiveCentered((slot+1).ToString("00"),11,White),"#CB151621",0,7);
-        number.Width=27;number.Height=22;
+        bool leader=slot==0&&account!=null;
+        var number=Box(FiveCentered(leader?"Лидер":(slot+1).ToString("00"),11,leader?Mint:White),leader?"#F020393A":"#CB151621",0,7);
+        number.Width=leader?53:27;number.Height=22;
         number.Margin=new Thickness(5,5,0,0);
         number.HorizontalAlignment=HorizontalAlignment.Left;number.VerticalAlignment=VerticalAlignment.Top;
         space.Children.Add(number);
@@ -55,7 +56,7 @@ partial class Orbit {
         var content=new StackPanel();
         var portrait=FivePortrait(slot,p);
         if(canChange){
-            var remove=IconButton("\uE711","Убрать @"+p.Name+" из быстрого доступа",()=>RemoveFive(p),"#251F36","#E5DCFF",11);
+            var remove=IconButton("\uE711","Убрать @"+p.Name+" из группы",()=>RemoveFive(p),"#251F36","#E5DCFF",11);
             remove.Width=remove.Height=24;remove.Padding=new Thickness(4);
             remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;
             remove.Margin=new Thickness(0,4,4,0);portrait.Children.Add(remove);
@@ -84,7 +85,7 @@ partial class Orbit {
             action=LabelButton("\uE7F4","На экран",()=>WithPlayer(pid,key,FocusGame),"#1D433D",Mint);
             action.ToolTip="Перейти к @"+p.Name+"  ·  PID "+pid;
         }else if(run!=null&&run.Current.Account.Key==p.Key&&(run.Opened!=null||!run.Requested)){
-            action=Btn(run.Opened==null?"Продолжить":"К странице",ContinueJourney,"#4A3E74","#E4DBFF");
+            action=Btn(run.Stopped||run.Opened==null?"Продолжить":"К странице",ContinueJourney,"#4A3E74","#E4DBFF");
             action.IsEnabled=!pausedByUser;
         }else if(canChange){
             action=LabelButton("\uE768","Играть",()=>StartCard(p,FivePlace),"#493878","#F4EFFF");
@@ -95,6 +96,7 @@ partial class Orbit {
             action.FontSize=13;action.Padding=new Thickness(3,6,3,6);
             content.Children.Add(action);
         }
+        GpoMarkButtons(content,p,key);
         tile.Frame=Framed(content,PanelBg,8,15);
         return tile.Frame;
     }
@@ -102,7 +104,7 @@ partial class Orbit {
     // Reuse the play monitor sample and update only the visible page.
     void RefreshFiveCards(){
         if(tab!=FiveTab||closedApp)return;
-        var run=plan!=null&&plan.Solo?plan:null;
+        var run=plan!=null&&plan.Five?plan:null;
         int connected=0,opened=0;
         foreach(var tile in fiveTiles){
             var p=tile.Account;
@@ -125,6 +127,11 @@ partial class Orbit {
                 active&&run.Requested?"Запуск Player":active&&run.Opened==null?"Ожидание":
                 active?(run.Fast&&run.Opened.Quiet?"Запуск":"На сайте"):
                 sessions.ContainsKey(p.Key)?"Сайт открыт":"Не запущен";
+            if(partyRoute==PartyRoute.Gpo&&gpoGroup.Bound(p.Key,key)){
+                text=gpoGroup.InTeam(p.Key)?"Пати отмечено":gpoGroup.OnServer(p.Key)?"Вход отмечен":
+                    run!=null?"Меню GPO":"Проверьте вход";
+                lost=false;online=gpoGroup.OnServer(p.Key);
+            }
             string color=lost?"#FFA7AE":online?Mint:active?"#D1BEFF":key!=null?"#FFD398":Muted;
             tile.State.Text=text;
             tile.State.Foreground=B(color);
@@ -133,6 +140,8 @@ partial class Orbit {
             tile.Frame.Background=B(lost?"#2A1D29":active?"#29213F":online?"#152625":PanelBg);
             tile.State.ToolTip=key==null?text:text+"  ·  PID "+seen[key];
         }
-        sub.Text="Выбрано   "+fiveTiles.Count+" / 5      ·      Открыто окон   "+opened+"      ·      В игре   "+connected;
+        sub.Text="Выбрано   "+fiveTiles.Count+" / 5      ·      Открыто окон   "+opened+
+            (partyRoute==PartyRoute.Gpo?"      ·      Отметки входа   "+gpoGroup.Arrived+
+                (gpoGroup.Target==GpoTarget.TradeHub?"":"      ·      В пати   "+gpoGroup.PartyCount):"      ·      В игре   "+connected);
     }
 }

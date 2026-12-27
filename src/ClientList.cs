@@ -88,7 +88,7 @@ partial class Orbit {
             title.Text="Окна Player";title.ToolTip=title.Text;sub.Text=wins.Length==0?"Запуск игры и управление окнами":"Открыто окон   "+wins.Length+"    ·    Окна с замком защищены";
             var log=LabelButton("\uE81C","Журнал"+(history.Count>0?"  ·  "+history.Count:""),ClientJournal,Line);
             Put(tools,log,Dock.Right);
-            var explanation=Wrapped(wins.Length==0?"Orbit открывает одну игру за раз.":"Значок замка разрешает управление отдельным окном.",13);
+            var explanation=Wrapped(wins.Length==0?"Для группы откройте «Ферма» → «Мультизапуск».":"Значок замка разрешает управление отдельным окном.",13);
             explanation.Margin=new Thickness(0,0,10,0);tools.Children.Add(explanation);
             if(wins.Length==0){NoPlayerWindows(false);return;}
             foreach(var proc in wins)Gap(cards,ClientRow(WindowKey(proc),proc.Id),0,8);

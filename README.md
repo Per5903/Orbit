@@ -1,5 +1,9 @@
 # Orbit
 
+**1.13.0-preview.1** · [Мультизапуск и GPO](docs/party.md) · [Group preview and limits](docs/party.md#english)
+
+Здесь находится экспериментальная версия. Ссылка ниже ведёт на стабильную 1.12.0. / This source tree contains a preview. The download below is for stable 1.12.0.
+
 **Менеджер профилей Roblox для Windows x64** · Русский интерфейс · [English guide](#english-guide)
 
 [Скачать Orbit 1.12.0 для Windows](https://github.com/Per5903/Orbit/releases/download/v1.12.0/Orbit-1.12.0-Windows-x64.zip) · [Все релизы и контрольные суммы](https://github.com/Per5903/Orbit/releases) · [Сообщить об ошибке](https://github.com/Per5903/Orbit/issues)
@@ -19,7 +23,7 @@
 2. Запустите **Orbit.exe**. Для предварительного просмотра откройте PowerShell в распакованной папке и выполните `.\Orbit.exe --demo`. Демо использует вымышленные профили и отключает вход и запуск игры.
 3. Нажмите **Добавить аккаунт**, введите ник и нажмите **Войти** в карточке. Данные для входа вводите только на сайте Roblox. Убедитесь, что в открытой сессии именно нужный аккаунт. Закройте страницу сайта после входа.
 4. В **Играх** выберите игру и профиль. В карточке стрелка возле **Играть** позволяет указать ссылку или Place ID. Вход, CAPTCHA и заявки в друзья подтверждаются на самом сайте.
-5. Если нужно сменить аккаунт, закройте текущую игру и проверьте трей Windows. Orbit запускает только один Player за раз. Существующее окно не переподключается запуском из другой карточки.
+5. Если нужно сменить аккаунт, закройте текущую игру и проверьте трей Windows. Обычный запуск из карточки требует свободного Player. Для группы в предварительной версии используйте **Ферма → Мультизапуск**. Существующее окно не переподключается запуском из другой карточки.
 
 **Требования** включают 64-разрядную Windows 10 или 11 и [.NET Framework 4.8](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48) либо новее. Для входа нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/), для игры потребуется [Roblox Player](https://www.roblox.com/download). Выбирайте обычный настольный клиент Roblox. Доступность отдельных функций зависит от версии Windows, процессора и настроек сайта Roblox.
 
@@ -64,7 +68,7 @@ Orbit is an independent, local Windows x64 desktop manager for your own Roblox p
 
 1. Download the [Windows ZIP](https://github.com/Per5903/Orbit/releases/download/v1.12.0/Orbit-1.12.0-Windows-x64.zip), verify its hash and extract all files to the same folder. Close any previous version before upgrading. Windows 10 or 11 x64, .NET Framework 4.8+, Edge WebView2 Runtime and the official desktop Roblox Player are the supported setup.
 2. Run `Orbit.exe`. To preview the UI with fictional accounts, use `.\Orbit.exe --demo` from PowerShell. `Orbit-Quick.exe` tries to start Player with its current app session when no client is running.
-3. Use **Добавить аккаунт** to add your username, **Войти** to sign in on Roblox, and **Играть** to play. Verify the signed-in name on the site. Close Player before switching to another profile. Only one game launch is supported at a time.
+3. Use **Добавить аккаунт** to add your username, **Войти** to sign in on Roblox, and **Играть** to play. Verify the signed-in name on the site. Close Player before switching to another profile. Individual launches need a clean start. See the [group preview](docs/party.md#english) for the separate 2–5 profile queue.
 4. Use **Окна Player** to grant control to a specific window and **Нагрузка** to review performance. Background changes are optional. No fixed FPS or memory savings are guaranteed.
 
 Keep your local data folder, login information, launch links and browser files private. The app does not collect passwords in profile cards. Sign-in is handled by Roblox in WebView2. Enable skins only if you want Roblox to receive the usernames shown on screen. Orbit does not automate gameplay or security challenges.

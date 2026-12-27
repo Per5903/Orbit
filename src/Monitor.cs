@@ -69,11 +69,15 @@ partial class Orbit {
         if(comparison!=null)return "Идёт сравнение фона";
         if(LaunchBusy)return flight.Unclear?"Проверьте предыдущий запуск":"Ждём предыдущее окно Player";
         if(!goodSnapshot&&!testingMode)return "Обновляем список окон Player";
-        if(!web&&!Isolated&&(!Players.LaunchAllowed(goodSnapshot,seen.Count)||resources==null||!resources.Complete||resources.Idle.Count>0))
+        bool group=!web&&plan!=null&&plan.GroupRun;
+        bool permitted=group?ReadyForPartyStep(plan):Players.LaunchAllowed(goodSnapshot,seen.Count);
+        if(!web&&!Isolated&&(!permitted||resources==null||!resources.Complete||resources.Idle.Count>0))
             return "Player уже работает или проверка не завершена. Текущая игра сохранена.";
         if(web&&webLife.Draining>0&&(data.LowRam||open+webLife.Draining>=data.WebSlots()))
             return webLife.TimedOut(WebLifetime.Now)?"WebView2 занят. Проверьте раздел «Нагрузка»":"Закрываем предыдущую страницу";
-        string hold=meter.Hold(data,open,seen.Count,web);
+        // This is the count of clients outside the exact, already confirmed cohort.
+        int other=group&&permitted?seen.Count-plan.Index:seen.Count;
+        string hold=meter.Hold(data,open,other,web);
         if(hold!="")return hold;
         if(pressure.Active)return "Ждём 3 стабильных замера";
         if(automatic){

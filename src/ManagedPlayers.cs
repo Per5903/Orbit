@@ -12,9 +12,17 @@ internal sealed class ManagedPlayers {
     readonly HashSet<string> blocked=new HashSet<string>(StringComparer.Ordinal);
     readonly HashSet<string> automatic=new HashSet<string>(StringComparer.Ordinal);
     bool ownLaunch;
+    readonly HashSet<string> party=new HashSet<string>();
+    public bool GrantParty(string key){
+        if(!LaunchFlight.Strong(key)||blocked.Contains(key)||managerStarted<=0)return false;
+        long born;
+        if(!Int64.TryParse(key.Split('-')[1],out born)||born<=managerStarted||born>DateTime.MaxValue.Ticks)return false;
+        party.Add(key);return true;
+    }
+    public void EndParty(string key){party.Remove(key);}
     public ManagedPlayers(long born){managerStarted=born;}
     public bool CanChange(string key,bool permitAutomatic=true){
-        return !String.IsNullOrEmpty(key)&&allowed.Contains(key)&&(permitAutomatic||!automatic.Contains(key));
+        return !String.IsNullOrEmpty(key)&&(party.Contains(key)||allowed.Contains(key)&&(permitAutomatic||!automatic.Contains(key)));
     }
     // Apply this before checking snapshot quality. Even a failed poll must respect revocation.
     public bool SetOwnLaunch(bool enabled){
@@ -27,7 +35,7 @@ internal sealed class ManagedPlayers {
     public bool Set(string key,bool value){
         if(!LaunchFlight.Strong(key))return false;
         automatic.Remove(key);
-        if(!value){blocked.Add(key);return allowed.Remove(key);}
+        if(!value){blocked.Add(key);bool wasParty=party.Remove(key);return allowed.Remove(key)||wasParty;}
         blocked.Remove(key);return allowed.Add(key);
     }
     public bool Admit(string key,string actualNativeKey,string owner,string matched,bool confirmed,bool reliable){

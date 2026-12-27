@@ -32,11 +32,16 @@ internal static class ResourceRead {
         public bool KnownPrivate;
     }
     public static bool Read(int pid,out Bytes value){
-        long ignored;
-        return Read(pid,false,out value,out ignored);
+        long ignored,ticks;
+        return Read(pid,false,out value,out ignored,out ticks);
     }
-    static bool Read(int pid,bool identify,out Bytes value,out long startedUtc){
-        value=new Bytes();startedUtc=0;
+    internal static bool ReadWindow(int pid,out WindowCounters.Reading value){
+        value=new WindowCounters.Reading();
+        return Read(pid,true,out value.Memory,out value.StartedUtc,out value.CpuTicks);
+    }
+    static bool Read(int pid,bool identify,out Bytes value,out long startedUtc,out long cpuTicks){
+        value=new Bytes();startedUtc=0;cpuTicks=-1;
+        if(Orbit.Isolated&&pid!=own)return false;
         var h=OpenProcess(0x1000,false,pid);
         if(h==IntPtr.Zero)return false;
         try{
@@ -52,8 +57,12 @@ internal static class ResourceRead {
             if(value.KnownPrivate)value.Private=(long)fields.PrivateWS;
             // Get the identity from the same handle. Reopening by PID risks sampling a replacement.
             long created,exited,kernel,user;
-            if(identify&&GetProcessTimes(h,out created,out exited,out kernel,out user)&&created>0)
+            if(identify){
+                if(!GetProcessTimes(h,out created,out exited,out kernel,out user)||created<=0||
+                    created>DateTime.MaxValue.ToFileTimeUtc()||kernel<0||user<0||kernel>long.MaxValue-user)return false;
                 startedUtc=DateTime.FromFileTimeUtc(created).Ticks;
+                cpuTicks=kernel+user;
+            }
             return true;
         }finally{CloseHandle(h);}
     }
@@ -94,13 +103,16 @@ internal static class ResourceRead {
             if(games==null)games=new Dictionary<string,Bytes>(StringComparer.Ordinal);
             games[pid+"-"+startedUtc]=bytes;
         }
-        public static Snapshot Take(Players.Batch batch,HashSet<int> dialogIds,int[] webIds,bool known,long stamp,string signature){
+        public static Snapshot Take(Players.Batch batch,HashSet<int> dialogIds,int[] webIds,bool known,long stamp,string signature,WindowCounters counters=null){
             var r=new Snapshot{Stamp=stamp,Signature=signature,Complete=batch.Complete,WebKnown=known};
-            foreach(var p in batch.Windows){
-                if(dialogIds.Contains(p.Id)){r.Dialog.Add(p.Id);continue;}
-                Bytes bytes;long startedUtc;
-                bool read=Read(p.Id,true,out bytes,out startedUtc);
-                r.IncludeGame(p.Id,startedUtc,read,bytes);
+            if(counters!=null&&(!counters.Complete||counters.Stamp!=stamp||counters.Count!=batch.Windows.Length))r.Complete=false;
+            for(int i=0;i<batch.Windows.Length;i++){
+                int id=batch.Windows[i].Id;
+                WindowCounters.Reading row;
+                bool read=counters==null?ReadWindow(id,out row):counters.TryGet(i,id,stamp,out row);
+                if(!read)r.Complete=false;
+                if(dialogIds.Contains(id)){r.Dialog.Include(read,row.Memory);continue;}
+                r.IncludeGame(id,row.StartedUtc,read,row.Memory);
             }
             foreach(var p in batch.WithoutWindow)r.Idle.Add(p.Id);
             r.Orbit.Add(own);

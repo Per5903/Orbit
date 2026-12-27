@@ -104,7 +104,7 @@ partial class Orbit {
                 if(group!=null)right.Children.Add(Btn("Все группы",()=>Navigate("Группы"),"Transparent",Accent));
                 break;
             case "Игры":TabLink(row,"Игры","Библиотека");TabLink(row,"Вместе","Вместе");break;
-            case FarmTab:TabLink(row,FarmTab,"Задачи");TabLink(row,FiveTab,FiveTab);if(tab==FarmTab)FarmLinks(right);break;
+            case FarmTab:TabLink(row,FarmTab,"Задачи");TabLink(row,FiveTab,"Мультизапуск");if(tab==FarmTab)FarmLinks(right);break;
             case "В игре":TabLink(row,"В игре","В игре");TabLink(row,"Клиенты","Клиенты и журнал");break;
             case "Нагрузка":TabLink(row,"Нагрузка","Монитор");TabLink(row,"Тест игры","Тест игры");TabLink(row,"История","История");break;
             default:return;

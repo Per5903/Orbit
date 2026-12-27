@@ -28,23 +28,29 @@ partial class Orbit {
         }catch(Exception e){Log("Окно сайта оставлено открытым   /   "+e.Message);}
     }
     void TrimBackground(){
-        if(testingMode)return;
-        if(sampling!=null||comparison!=null||busy||plan!=null||pausedByUser||playerDialogOpen||queueRunning||LaunchBusy||!goodSnapshot){
+        if(Isolated||testingMode||closedApp)return;
+        if(restorePending||sampling!=null||comparison!=null||busy||plan!=null||pausedByUser||playerDialogOpen||queueRunning||LaunchBusy||!goodSnapshot){
             Warn("Завершите замер, запуск или проверку перед очисткой памяти.");return;
         }
         if(DateTime.UtcNow-lastRelease<TimeSpan.FromMinutes(5)){Warn("Повторная очистка доступна через пять минут после предыдущей.");return;}
-        var candidates=seen.Keys.Where(k=>MayManage(k)).ToArray();
-        if(candidates.Length==0){Warn("Нет окон с разрешением на управление.");return;}
+        var before=seen.Keys.ToArray();
+        var candidates=before.Where(k=>EligibleBackground(k,false)&&MayManage(k)).ToArray();
+        if(candidates.Length==0){Warn("Нет доступных фоновых окон с разрешением на управление.");return;}
         if(!Confirm("Windows попробует освободить часть ОЗУ свёрнутых Player. Защищённые окна останутся без изменений. При разворачивании возможны краткие задержки. Продолжить?"))return;
-        if(sampling!=null||comparison!=null||busy||plan!=null||pausedByUser||playerDialogOpen||queueRunning||LaunchBusy||!goodSnapshot||
+        if(closedApp||restorePending||sampling!=null||comparison!=null||busy||plan!=null||pausedByUser||playerDialogOpen||queueRunning||LaunchBusy||!goodSnapshot||
            DateTime.UtcNow-lastRelease<TimeSpan.FromMinutes(5)){
             notice.Text="Условия изменились. Очистка пропущена.";return;
         }
         int n=0;
-        foreach(var p in Players.Windows()){
-            using(p){
+        using(var batch=Players.Capture()){
+            if(!batch.Complete||!ExactWindows(before,seen.Keys.ToArray())||
+                !ExactWindows(before,batch.Windows.Select(WindowKey).ToArray())||
+                batch.Windows.Any(PlayerDialog)){
+                notice.Text="Состав окон изменился. Очистка пропущена.";return;
+            }
+            foreach(var p in batch.Windows){
                 string key=WindowKey(p);
-                if(candidates.Contains(key)&&seen.ContainsKey(key)&&(!playMode||key!=primaryKey)&&key!=meter.GraceKey&&
+                if(candidates.Contains(key)&&seen.ContainsKey(key)&&EligibleBackground(key,false)&&
                    MayManage(p,key)&&!PlayerDialog(p)&&SafeToPark(p.Id,LoadMeter.ForegroundPid(LoadMeter.GetForegroundWindow()))&&
                    Ram.Release(p)){relief.Mark(key);n++;}
             }

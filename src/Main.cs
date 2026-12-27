@@ -94,6 +94,14 @@ partial class Orbit : Ui {
         Closing+=(s,e)=>{
             if(testingMode)return;
             if(deletingShared){e.Cancel=true;notice.Text="Завершается операция с профилем.";return;}
+            if(closingPrompt){e.Cancel=true;return;}
+            closingPrompt=true;
+            if(plan!=null&&plan.Fast){
+                plan.Stopped=true;
+                if(plan.Opened!=null)plan.Opened.CancelAuto();
+                WakeQueue();
+            }
+            try{
             if((sampling!=null||queueRunning||busy||plan!=null||sessions.Count>0)&&!Confirm("Закрыть Orbit и страницы сайта? Замер и очереди остановятся. Окна Player останутся открыты.")){e.Cancel=true;return;}
             try{if(usageChanged){Save();usageChanged=false;}Storage.FlushUsage();}catch{try{Save();}catch{if(!Confirm("Не удалось сохранить статистику профилей. Выйти?")){e.Cancel=true;return;}}}
             if(comparison!=null)StopComparison("Сравнение остановлено перед выходом.");
@@ -104,8 +112,14 @@ partial class Orbit : Ui {
                 e.Cancel=true;playMode=false;primaryKey="";playBudget=0;policy.Reset();restorePending=true;
                 timer.Start();Draw();notice.Text="Повторяем восстановление параметров Player.";
             }
+            }finally{
+                if(e.Cancel){
+                    closingPrompt=false;
+                    if(plan!=null&&plan.Fast){Draw();notice.Text="Запуск приостановлен. Для повторной проверки нажмите «Продолжить».";}
+                }
+            }
         };
-        Closed+=delegate{timer.Stop();StopPlayWatch();if(skins!=null)skins.Dispose();if(mini!=null)mini.Close();meter.Restore();foreach(var b in sessions.Values.ToArray())b.Close();webLife.Dispose();WakeQueue();};
+        Closed+=delegate{timer.Stop();ReleaseParty(plan);StopPlayWatch();if(skins!=null)skins.Dispose();if(mini!=null)mini.Close();meter.Restore();foreach(var b in sessions.Values.ToArray())b.Close();webLife.Dispose();WakeQueue();};
         PreviewKeyDown+=(s,e)=>{if(Headless||Keyboard.Modifiers!=ModifierKeys.Control)return;
             if(e.Key==Key.F){if(!tools.Children.Contains(searchFrame))Navigate("Все аккаунты");if(tools.Children.Contains(searchFrame)){search.Focus();search.SelectAll();}e.Handled=true;}
             if(e.Key==Key.M){MiniMonitor();e.Handled=true;}
@@ -128,10 +142,10 @@ partial class Orbit : Ui {
             Log(msg);notice.Text=msg;
         }
         foreach(var key in current.Keys.Except(seen.Keys))Log("Обнаружено окно   /   PID "+current[key]);
-        seen=current;
+        seen=current;PruneGpo();
         meter.SharedCpu=data.SharedCpu;
         bool reliable=batch.Complete&&seen.Keys.All(LaunchFlight.Strong)&&!playerDialogOpen;
-        UpdateFlight(batch);UpdateConnections();RefreshManagedPlayers();
+        UpdateFlight(batch);UpdateConnections();RefreshManagedPlayers();CheckPartySavings(wins,reliable);
         if(reliable)AutoFocusPlayer(wins);
         var choices=Decisions(wins,reliable);
         TrialPolicy(batch,ref choices);
@@ -140,8 +154,8 @@ partial class Orbit : Ui {
         bool canTune=(comparison==null||softTrial)&&reliable&&!restorePending&&!testingMode;
         meter.UseQuietTimers=data.QuietBackgroundTimers&&canTune;
         meter.PreferEfficient=AllowEfficient(choices,data.EfficientBackground&&canTune&&
-            (softTrial||(!playMode?data.Eco&&data.SharedCpu==0:playBudget==0)));
-        meter.Update(wins,false,data.Extras,choices,testingMode);
+            (softTrial||(!playMode?PartySavings||data.Eco&&data.SharedCpu==0:playBudget==0)));
+        meter.Update(wins,false,data.Extras,choices,testingMode,batch.Complete);
         UpdateLaunchMeasurements();UpdateResources(batch);RecordTrial(batch);Pulse();ServiceRelief(wins,choices);
         if(WindowState!=WindowState.Minimized){
         RefreshMeter();
@@ -153,7 +167,7 @@ partial class Orbit : Ui {
         miniCount=wins.Count(p=>LoadMeter.IsIconic(p.MainWindowHandle));TickGame(wins);
         if(sampling==null||testMeter==null)RefreshGameGpu();
         string now=String.Join(",",current.Keys);
-        foreach(var k in labels.Keys.Except(wins.Select(WindowKey)).ToArray())labels.Remove(k);
+        foreach(var k in labels.Keys.Except(current.Keys).ToArray())labels.Remove(k);
         if(now!=last&&IsLoaded)Draw();last=now;
         RefreshFive();CheckHiddenView();
         }
@@ -340,6 +354,13 @@ partial class Orbit : Ui {
         if(list.Count==0){Warn("Отметьте аккаунты слева от аватара.");return;}
         var f=new Form(this,"Выбрано аккаунтов   "+list.Count,"Выберите, что сделать с отмеченными карточками.");
         Gap(f.Body,Btn("Открыть в разделе «Ферма»",delegate{f.Close();FarmSelection(list);},"#383052","#D9D0FF"),12);
+        if(list.Count>=2&&list.Count<=5){
+            var groupPick=Btn("Мультизапуск   ·   "+list.Count,delegate{
+                if(PlayingBusy()){f.Warn("Завершите текущую операцию.");return;}
+                SetRoster(list);f.Close();Navigate(FiveTab);
+            },"#43376E","#F1ECFF");
+            Gap(f.Body,groupPick,8);
+        }
         var cat=f.Input("Новая группа  ·  пустое поле убирает группу","",40);
         PreventSecretPaste(f,cat,false);
         Gap(f.Body,Btn("Применить группу",delegate{
@@ -410,7 +431,7 @@ partial class Orbit : Ui {
     }
     bool Open(Profile p,string page,bool approved=false,bool planned=false){
         if(DemoBlocked())return false;
-        if(!planned&&plan!=null&&page!="home"){Warn("Закончите текущий запуск в разделе «Вместе».");return false;}
+        if(!planned&&plan!=null&&(page!="home"||plan.GroupRun)){Warn("Закончите текущий запуск в разделе «Вместе».");return false;}
         if(sampling!=null||comparison!=null){Warn("Завершите замер перед открытием страницы.");return false;}
         if(pausedByUser&&(!sessions.ContainsKey(p.Key)||page!="home")){Warn("Открытие приостановлено. Продолжите проверку в уже открытом окне.");return false;}
         if(!testingMode&&!sessions.ContainsKey(p.Key)){
@@ -424,12 +445,14 @@ partial class Orbit : Ui {
             try{b=new Browser(p,page,lease);}catch{lease.Finish();throw;}
             sessions.Add(p.Key,b);
             b.AuthorizePlayer=()=>AuthorizeWebsite(b,p.Key);
+            b.DispatchFailure+=definite=>AbortDispatch(b,p.Key,definite);
             b.Paused+=PauseLogin;b.PauseLabel(pausedByUser);
             b.RateLimited+=RateLimited;
             b.OnPlayerRequest+=delegate{WatchLaunch(b,p.Key);};
             b.Closed+=delegate{sessions.Remove(p.Key);WakeQueue();if(IsVisible&&plan==null)Draw();};
-            if(planned&&plan!=null&&plan.Fast&&page=="games/"+plan.Place){
-                b.PrepareNative(plan.Place);
+            if(planned&&plan!=null&&plan.Fast){
+                if(plan.GroupRun)b.Party=plan.Session;
+                if(!GuidedMember(plan))b.PrepareNative(plan.Place);
                 b.Dispatched+=(id,key)=>{
                     if(flight.Active&&flight.Owner==p.Key){
                         flight.NativeId=id;flight.NativeKey=key;flight.WindowTimeout=55;

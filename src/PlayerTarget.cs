@@ -102,9 +102,13 @@ sealed class PlayerTarget : IDisposable {
         Players.RequireFreePlayer();
         return Process.Start(new ProcessStartInfo(file,"roblox://placeId="+place){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(file)});
     }
-    public Process Dispatch(string protocol){
-        Players.RequireFreePlayer();
-        if(lease==null||!SingleProtocolArgument(protocol))throw new InvalidOperationException("Ссылка запуска не принята.");
+    // Only this exception guarantees Process.Start was never attempted.
+    internal sealed class RefusedBeforeStart : InvalidOperationException {}
+    public Process Dispatch(string protocol,PartySession party=null){
+        try{
+            if(lease==null||!SingleProtocolArgument(protocol))throw new InvalidOperationException();
+            if(party==null)Players.RequireFreePlayer();else party.Reserve();
+        }catch(Exception){throw new RefusedBeforeStart();}
         try{
             return Process.Start(new ProcessStartInfo(file,"\""+protocol+"\""){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(file)});
         }catch{throw new InvalidOperationException("Не удалось запустить установленный Roblox Player.");}

@@ -48,7 +48,7 @@ static class Storage {
     static string FileName { get {return Path.Combine(Root,"catalog.dat");} }
     public static string Place(string value) {
         string raw=(value??"").Trim();
-        if(raw.Length==0||raw.Length>2048)return "";
+        if(raw.Length==0||raw.Length>2048||PrivateRoute(raw))return "";
         const string website=@"https://(?:www\.)?roblox\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?games/";
         var m=Regex.Match(raw,@"\A(?:("+website+@")([1-9][0-9]{0,18})(?:[/?#].*)?|"+
             website+@"start\?placeId=([1-9][0-9]{0,18})(?:&[^#\s]*)?|([1-9][0-9]{0,18}))\z",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
@@ -56,7 +56,11 @@ static class Storage {
         string id=m.Groups[2].Value+m.Groups[3].Value+m.Groups[4].Value;
         long n;return Int64.TryParse(id,out n)&&n>0?id:"";
     }
+    internal static bool PrivateRoute(string input){
+        return Regex.IsMatch(input??"", @"(?i)(?:[?&](?:privateServerLinkCode|linkCode|accessCode)=|roblox\.com/(?:share|share-links)\?[^#\s]*?(?:type=server|code=))",RegexOptions.CultureInvariant);
+    }
     public static bool Sensitive(string input){
+        if(PrivateRoute(input))return true;
         return Regex.IsMatch(input??"", @"(?im)(?:^\s*(?:\d+[.)]\s*)?@?[a-z0-9_]{1,20}\s*[:：]\s*\S|\.ROBLOSECURITY|_\|WARNING:-DO-NOT-SHARE)");
     }
     public static string NickOnly(string input){

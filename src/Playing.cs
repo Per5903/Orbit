@@ -65,7 +65,7 @@ partial class Orbit {
         if(Isolated||testingMode||closedApp)return false;
         bool controlled=false;
         foreach(var key in seen.Keys)if(MayManage(key)){controlled=true;break;}
-        return NeedFastWatch(seen.Count,controlled,data.Eco||singleFocus||playMode,meter.HasAdjustments,
+        return NeedFastWatch(seen.Count,controlled,data.Eco||singleFocus||playMode||PartySavings,meter.HasAdjustments,
             sampling!=null||comparison!=null,meter.GraceKey!="");
     }
     static void WatchTests(Action<bool,string> check){
@@ -107,13 +107,16 @@ partial class Orbit {
             observed[hwnd]=key;iconic[hwnd]=LoadMeter.IsIconic(hwnd);
             snapshot.Add(new PlayPolicy.Window(key,iconic[hwnd]));
         }
-        if(!playMode&&!data.Eco){policy.Reset();return null;}
+        if(!playMode&&!data.Eco&&!PartySavings){policy.Reset();return null;}
         string front;
         int frontPid=LoadMeter.ForegroundPid(lastForeground);
         if(!observed.TryGetValue(lastForeground,out front))front=seen.FirstOrDefault(x=>x.Value==frontPid).Key;
         if(String.IsNullOrEmpty(front)&&elapsed.Elapsed.TotalSeconds<returnGrace&&observed.ContainsValue(returnKey))front=returnKey;
-        return policy.Evaluate(snapshot,front,playMode?primaryKey:null,reliable&&frontPid>0&&!playerDialogOpen&&!restorePending,
-            playMode?playBudget:data.SharedCpu,Environment.ProcessorCount,elapsed.Elapsed.TotalSeconds,meter.GraceKey,!playMode);
+        var result=policy.Evaluate(snapshot,front,playMode&&primaryKey!=""?primaryKey:partyState.Leader,
+            reliable&&frontPid>0&&!playerDialogOpen&&!restorePending,
+            playMode?playBudget:PartySavings?0:data.SharedCpu,Environment.ProcessorCount,elapsed.Elapsed.TotalSeconds,meter.GraceKey,!playMode);
+        partyState.Protect(result,!playMode&&!data.Eco);
+        return result;
     }
     void SetPlayMode(bool on,int budget){
         if(sampling!=null||comparison!=null){Warn("Остановите замер перед сменой режима.");return;}

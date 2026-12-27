@@ -43,13 +43,14 @@ partial class Orbit {
         var run=plan;
         sub.Text=PlaceLabel(data,run.Place)+"   /   Профиль "+(run.Index+1)+" из "+run.Steps.Count;
         var stop=Btn("Остановить",()=>EndJourney(false));
-        var open=Btn(run.Opened==null?"Открыть шаг":"К странице",ContinueJourney,"#7057EE");
+        var open=Btn(run.Stopped?"Продолжить":run.Opened==null?"Открыть шаг":"К странице",ContinueJourney,"#7057EE");
         open.IsEnabled=!pausedByUser;
         var next=Btn(run.Index+1==run.Steps.Count?"Готово":"Далее  →",()=>AdvanceJourney(run,run.Opened),"#24534D",Mint);
         next.IsEnabled=!pausedByUser&&run.Opened!=null&&run.StepOpened;
         Put(tools,Row(stop,open,next),Dock.Right);
         tools.Children.Add(T(pausedByUser?"Пауза":"По одной странице",14,pausedByUser?"#FFD6A4":Mint,true));
         var now=run.Current;
+        if(run.GroupRun){next.Visibility=Visibility.Collapsed;DrawPartyStatus(run);return;}
         if(run.Solo){
             next.Visibility=Visibility.Collapsed;
             var line=run.Stopped?"Открытие приостановлено. Проверьте страницу игры или окно Player.":

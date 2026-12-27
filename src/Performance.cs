@@ -20,15 +20,15 @@ partial class Orbit {
     TextBlock recentText;
     bool singleFocus;
     void AutoFocusPlayer(Process[] wins){
-        if(!singleFocus||testingMode||comparison!=null||wins.Length<2||playerDialogOpen||pausedByUser||flight.Active)return;
+        if(!singleFocus||testingMode||comparison!=null||wins.Length<2||playerDialogOpen||pausedByUser||
+            flight.Pending||restorePending||plan!=null&&plan.GroupRun)return;
         var front=LoadMeter.GetForegroundWindow();
         if(front==IntPtr.Zero||!wins.Any(p=>p.MainWindowHandle==front&&MayManage(p,WindowKey(p))))return;
         foreach(var p in wins){
             var h=p.MainWindowHandle;
             if(front!=LoadMeter.GetForegroundWindow())return;
             string key=WindowKey(p);
-            if(h!=front&&(!playMode||key!=primaryKey)&&!LoadMeter.IsIconic(h)&&
-               (key!=returnKey||elapsed.Elapsed.TotalSeconds>returnGrace)&&MayManage(p,key)&&
+            if(h!=front&&EligibleBackground(key,true)&&!LoadMeter.IsIconic(h)&&MayManage(p,key)&&
                front==LoadMeter.GetForegroundWindow())LoadMeter.Minimize(p);
         }
     }

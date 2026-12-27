@@ -18,6 +18,10 @@ partial class Orbit {
         public Browser Opened;
         public string[] Before;
         public bool StepOpened,Five,Requested,Fast,Stopped,AutoHidden,Solo;
+        public PartySession Session;
+        public PartyRoute Route;
+        public bool GroupRun {get{return Five&&!Solo&&Steps!=null&&Steps.Count>=2;}}
+        public bool GroupEco;
         public string[] Expected;
         public Step Current {get{return Steps[Index];}}
     }
@@ -32,6 +36,7 @@ partial class Orbit {
     }
     static string PlaceLabel(Catalog db,string place){
         if(place==Bee)return "Bee Swarm Simulator";
+        if(place==GpoPlace)return "Grand Piece Online";
         if(place=="1818")return "Crossroads";
         var g=db.Games.FirstOrDefault(x=>x.Id==place);
         return g==null?"Place "+place:g.Title;
@@ -136,9 +141,37 @@ partial class Orbit {
         if(plan!=null&&plan.Opened==null)Draw();
     }
     bool PlayingBusy(){return sampling!=null||comparison!=null||busy||queueRunning||pausedByUser||plan!=null||LaunchBusy;}
+    bool ResumeStep(Journey run){
+        if(!run.Fast||!run.Stopped)return true;
+        if(closingPrompt||closedApp||pausedByUser||plan!=run||LaunchBusy||playerDialogOpen)return false;
+        UpdatePlayers();
+        if(plan!=run||!goodSnapshot||LaunchBusy||pausedByUser||playerDialogOpen||!data.Profiles.Contains(run.Current.Account)||
+            PreviousIssue(run)!=""){notice.Text="Проверьте подключения перед продолжением.";return false;}
+        if(run.Requested){
+            string current=LaunchFlight.Candidate(run.Before,stableKeys);
+            if(run.Opened==null||!CanBind(run,flight,current)||!ServerConfirmed(current)||
+                run.GroupRun&&!PartyConnectionReady(run,current)){
+                notice.Text="Подключение не подтверждено. Повторный запуск заблокирован.";return false;
+            }
+            run.Stopped=false;
+            AdvanceJourney(run,run.Opened,true);
+            if(plan==run&&run.Requested)run.Stopped=true;
+            return false;
+        }
+        if(!ExactWindows(run.Expected,stableKeys)||run.GroupRun&&!ReadyForPartyStep(run)){
+            notice.Text="Состав окон изменился. Остановите очередь и проверьте Player.";return false;
+        }
+        // Never re-arm a WebView with a cancelled or late Play callback.
+        var old=run.Opened;
+        if(old!=null){
+            run.Opened=null;run.StepOpened=false;
+            old.CancelAuto();old.Guide("","",false,null);old.Close();
+        }
+        run.Stopped=false;Draw();ContinueWhenReady(run);return false;
+    }
     void ContinueJourney(){
         var run=plan;
-        if(run==null||pausedByUser)return;
+        if(run==null||closedApp||closingPrompt||pausedByUser||!ResumeStep(run))return;
         if(run.Opened!=null&&run.Opened.IsVisible){
             run.Opened.WindowState=WindowState.Normal;run.Opened.Activate();return;
         }
@@ -156,7 +189,7 @@ partial class Orbit {
             string problem=PreviousIssue(run);
             if(problem!=""){StopDirect(run,"previous",problem,false);return;}
             run.Stopped=false;queuePhase="site";
-            s.Page="games/"+run.Place;
+            if(!GuidedMember(run))s.Page="games/"+run.Place;
         }
         var before=goodSnapshot?stableKeys.ToArray():null;
         if(!Open(s.Account,s.Page,run.Solo,true)){
@@ -164,13 +197,13 @@ partial class Orbit {
             return;
         }
         if(!run.Five||!run.Requested)run.Before=before;
-        if(run.Five)s.Page="games/"+run.Place;
+        if(run.Five&&!GuidedMember(run))s.Page="games/"+run.Place;
         run.StepOpened=true;
         var b=sessions[s.Account.Key];
         run.Opened=b;
         b.SetTestGame(run.Place);
         string prefix=(run.Index+1)+" / "+run.Steps.Count+"    ";
-        if(run.Fast){FollowDirect(run,b);HideForPlay(run);}
+        if(run.Fast){FollowDirect(run,b);if(!GuidedMember(run))HideForPlay(run);}
         if(run.Five)GuideFive(run,b);else b.Guide(prefix+s.Help,s.Friend,run.Index==run.Steps.Count-1,()=>AdvanceJourney(run,b));
         b.Closed+=delegate{
             if(plan!=run||run.Opened!=b)return;
@@ -182,16 +215,26 @@ partial class Orbit {
         if(tab=="Вместе"||tab==FiveTab)Draw();
     }
     void AdvanceJourney(Journey run,Browser b,bool automatic=false){
-        if(plan!=run||run.Opened!=b||pausedByUser||b==null||!run.StepOpened||!b.IsVisible)return;
+        if(closingPrompt||closedApp||plan!=run||run.Stopped||run.Opened!=b||pausedByUser||b==null||!run.StepOpened||!b.IsVisible)return;
         UpdatePlayers();
-        if(pausedByUser)return;
+        if(pausedByUser||plan!=run||run.Stopped||closingPrompt||closedApp||run.Opened!=b)return;
         if(LaunchBusy){notice.Text="Завершите проверку нового окна Player.";return;}
         string candidate=goodSnapshot?LaunchFlight.Candidate(run.Before,stableKeys):null;
         if(run.Five){
             if(run.Fast&&(PreviousIssue(run)!=""||ServerLost(candidate)||automatic&&(!ServerConfirmed(candidate)||run.Stopped))){
                 StopDirect(run,"connection","Проверьте подключения. Очередь остановлена.",false);return;
             }
+            if(run.GroupRun&&!PartyConnectionReady(run,candidate)){
+                notice.Text="Ждём подтверждения текущего подключения. Не запускайте Player повторно.";
+                return;
+            }
             if(!BindFive(run,candidate,automatic))return;
+            if(run.GroupRun){
+                try{run.Session.Accept(candidate,stableKeys);}
+                catch(InvalidOperationException failure){StopDirect(run,"changed",failure.Message,false);return;}
+                RegisterGpo(run,candidate);
+                RegisterMember(run,candidate);
+            }
             if(automatic)detectedLabels.Add(candidate);
             if(run.Fast)run.Expected=stableKeys.ToArray();
         }
@@ -207,13 +250,21 @@ partial class Orbit {
     void EndJourney(bool complete){
         var run=plan;
         plan=null;WakeQueue();
+        if(run!=null&&run.GroupRun&&!complete){ClearPreviousMembers();gpoGroup.Start();}
+        ReleaseParty(run);
         if(run!=null&&run.Fast)queuePhase=complete?"complete":"cancel";
         if(run!=null&&run.Opened!=null){
             run.Opened.Guide("","",false,null);
             if(run.Fast&&run.Opened.Quiet)run.Opened.Close();
             else {if(run.Fast)run.Opened.CancelAuto();run.Opened.RevealPage();}
         }
-        if(run!=null&&run.Solo&&complete){
+        if(run!=null&&run.GroupRun){
+            if(tab=="Вместе")Navigate(FiveTab);
+            notice.Text=!complete?"Мультизапуск остановлен. Открытые игры сохранены.":run.Route==PartyRoute.Gpo?
+                "Меню GPO открыты. Введите код в Private Servers и сверьте сервер у каждого участника.":
+                "Подключено к игре   "+run.Steps.Count+". Сверьте сервер в игре.";
+            if(run.AutoHidden&&WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+        }else if(run!=null&&run.Solo&&complete){
             if(tab=="Вместе")Navigate("Все аккаунты");
             notice.Text=ServerConfirmed(LinkedKey(run.Current.Account))?"Player подключён к игре. Страница запуска закрыта.":"Player открыт. Проверьте загрузку игры.";
         }else if(complete){

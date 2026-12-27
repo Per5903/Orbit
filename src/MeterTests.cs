@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 
 partial class Orbit {
     // Deterministic counter snapshots. No Player, UI, account storage or real sleeps.
     static void MeterTests(Action<bool,string> check){
+        SharedCounterTests(check);
         long second=Stopwatch.Frequency,period=LoadMeter.PollTicks;
         long start=Stopwatch.GetTimestamp();
         var catalog=new Catalog{ReserveGB=5,CpuLimit=85};
@@ -69,5 +71,58 @@ partial class Orbit {
         check(recent.Recent().Contains("75%"),"Rolling system CPU average uses elapsed time");
         recent.Observe("X",6*second,false);
         check(recent.Recent().Contains("Собираем"),"Incomplete process readings reset live averages");
+    }
+    static void SharedCounterTests(Action<bool,string> check){
+        const long mib=1048576;
+        long second=Stopwatch.Frequency,t=second*10,work=TimeSpan.TicksPerSecond*(long)Environment.ProcessorCount/10;
+        var known=new Dictionary<string,int>();
+        for(int i=1;i<=5;i++)known.Add(i+"-"+(i+100),i);
+        int calls=0,turn=0;
+        WindowCounters.Reader fake=delegate(int pid,out WindowCounters.Reading row){
+            calls++;
+            row=new WindowCounters.Reading{StartedUtc=pid+100,CpuTicks=work*(turn+pid),
+                Memory=new ResourceRead.Bytes{Resident=pid*mib,Commit=pid*3*mib,Private=pid*mib/2,KnownPrivate=true}};
+            return true;
+        };
+        var live=new LoadMeter();var trial=new LoadMeter();
+        var liveRates=new LoadMeter.ProcessRates();
+        live.RecordSystem(t-second*2,LoadMeter.PollTicks,4000,16000,200,1000);
+        bool valid=true;
+        WindowCounters frame=null;
+        WindowCounters.Reading result;
+        for(turn=0;turn<2;turn++){
+            long stamp=t+turn*second*2;
+            live.RecordSystem(stamp,LoadMeter.PollTicks,4000-turn,16000,250+turn*80,1100+turn*100);
+            frame=new WindowCounters(stamp,5,true,fake);
+            for(int i=1;i<=5;i++)valid&=frame.Capture(i-1,i,i+"-"+(100+i),out result);
+            check(valid&&frame.Complete&&frame.Matches(stamp,known)&&calls==(turn+1)*5,
+                "One identity-checked counter read per window in a five-window sample");
+            double cpu;long ws;bool ready;
+            frame.UpdateRates(liveRates,out cpu,out ws,out ready);
+            check(trial.TryRecordTest(live,frame,known)&&!trial.TryRecordTest(live,frame,known)&&
+                trial.UsedMB==15&&ws==15*mib&&ready==trial.PlayerCpuReady,
+                "Duplicate UI updates cannot advance the trial or change its memory totals");
+            if(turn==0)check(!trial.PlayerCpuReady&&trial.Cpu<0&&live.Cpu==50,
+                "Trial seeds only after warm-up, without borrowing the live CPU baseline");
+            else check(ready&&cpu==25&&trial.PlayerCpu==25&&trial.Cpu==20&&trial.CpuFor("1-101")==5,
+                "Independent trial and live rates agree across five process identities");
+            var measured=new ResourceRead.Snapshot{Complete=true};
+            for(int i=1;i<=5;i++){
+                bool ok=frame.TryGet(i-1,i,stamp,out result);
+                measured.IncludeGame(i,result.StartedUtc,ok,result.Memory);
+            }
+            check(calls==(turn+1)*5&&measured.Game.WS==15&&measured.Game.Private==7&&measured.Game.Commit==45,
+                "Live view, benchmark and memory totals share exactly five reads per boundary");
+        }
+        known.Remove("3-103");known["3-999"]=3;
+        check(!frame.Matches(frame.Stamp,known)&&!frame.TryGet(2,3,frame.Stamp+1,out result)&&
+            !frame.TryGet(2,4,frame.Stamp,out result),"Retry, stale boundary or a reused PID cannot inherit another reading");
+        var partial=new WindowCounters(t,5,true,fake);
+        check(partial.Capture(0,1,"1-101",out result)&&!partial.Complete&&!partial.TryGet(0,1,t,out result)&&
+            !partial.Capture(1,2,"2-999",out result)&&!partial.Complete,
+            "Reject incomplete frames and mismatched process creation times");
+        var invalid=new WindowCounters(t,5,false,fake);
+        check(!invalid.Capture(0,1,"1-101",out result)&&!invalid.Complete&&calls==12,
+            "Failed enumeration does not query any process");
     }
 }

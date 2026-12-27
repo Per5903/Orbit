@@ -7,7 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 
 partial class Orbit {
-    const string FiveTab="Быстрый доступ";
+    const string FiveTab="Мультизапуск";
     TextBlock fiveLoad;
     string FivePlace {get{string id=Storage.Place(data.FivePlace);return id==""?Bee:id;}}
     static List<string> FirstFive(Catalog db){
@@ -66,28 +66,30 @@ partial class Orbit {
                 WriteFive(copy);return true;
             }catch(ArgumentException e){f.Warn(e.Message);return false;}
         },"Добавить"))return;
-        notice.Text="Карточка добавлена в быстрый доступ.";
+        ClearPartySettings();notice.Text="Карточка добавлена в группу.";
         Draw();RefreshFive();
     }
     void RemoveFive(Profile p){
         if(plan!=null||sampling!=null||comparison!=null)return;
         var next=data.CopyProfiles();
         next.FiveKeys=Roster(data).Where(x=>x!=p).Select(x=>x.Key).ToList();
-        WriteFive(next);Draw();notice.Text="Профиль убран из быстрого доступа. Карточка и вход на сайте сохранены.";
+        WriteFive(next);ClearPartySettings();Draw();notice.Text="Профиль убран из группы. Карточка и вход на сайте сохранены.";
     }
     void FiveGame(){
         if(plan!=null||sampling!=null||comparison!=null)return;
-        var f=new Form(this,"Игра для быстрого доступа","Укажите Place ID или ссылку на игру. Уже открытые окна не перейдут в другую игру.");
+        var f=new Form(this,"Игра для группы","Укажите Place ID или ссылку на игру. Уже открытые окна не перейдут в другую игру.");
         var field=f.Input("Ссылка или Place ID",FivePlace,512);GameButtons(f,field);
         if(f.Run(delegate{
+            if(Storage.PrivateRoute(field.Text)){f.Warn("Для приглашения выберите «Приватка», чтобы не потерять код сервера.");return false;}
             string id=Storage.Place(field.Text);
             if(id==""){f.Warn("Проверьте ссылку на игру.");return false;}
-            var next=data.CopyProfiles();next.FivePlace=id;WriteFive(next);return true;
+            var next=data.CopyProfiles();next.FivePlace=id;WriteFive(next);ClearPartySettings();return true;
         },"Выбрать"))Draw();
     }
     void GuideFive(Journey run,Browser b){
         if(plan!=run||!run.Five||run.Opened!=b)return;
         string help="Проверьте вход @"+run.Current.Account.Name+" на сайте. При необходимости завершите проверку Roblox.";
+        if(GuidedMember(run))help=run.Current.Help;
         b.Guide(help,"",true,()=>AdvanceJourney(run,b));
         b.FiveGuide(null);
     }
@@ -110,6 +112,7 @@ partial class Orbit {
         return Math.Max(2,Math.Min(6,logical/6));
     }
     void RefreshFive(){
+        ForgetExpiredInvite();
         detectedLabels.RemoveWhere(k=>!seen.ContainsKey(k)||!labels.ContainsKey(k));
         if(tab==FiveTab&&fiveLoad!=null&&(WindowState!=WindowState.Minimized||testingMode)){
             RefreshFiveCards();

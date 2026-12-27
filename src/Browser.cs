@@ -11,11 +11,13 @@ partial class Browser : Ui {
     public TextBlock Status=T("Подготовка профиля…",13,Muted);
     string destination;
     PlayerTarget nativeTarget;
+    internal PartySession Party;
     bool directIntent,cancelledIntent;
     string requestedPlace="";
     public string DirectResult {get;private set;}
     public bool WebsiteLaunch {get;private set;}
     public event Action<int,string> Dispatched;
+    public event Action<bool> DispatchFailure;
     public void PrepareNative(string id){
         if(Storage.Place(id)!=id||String.IsNullOrEmpty(id))throw new ArgumentException("Проверьте игру.");
         directIntent=true;requestedPlace=id;
@@ -151,7 +153,7 @@ partial class Browser : Ui {
         };
         StateChanged+=async delegate{if(WindowState!=WindowState.Minimized){quietPlayer=false;View.MinWidth=View.MinHeight=0;}await OptimizeWeb();};
         Closed+=delegate{
-            released=true;visibilityVersion++;
+            released=true;visibilityVersion++;Party=null;destination="";
             if(homeDelay!=null)homeDelay.Stop();
             if(nativeTarget!=null){nativeTarget.Dispose();nativeTarget=null;}
             if(lease!=null)lease.Close(WebLifetime.Now,initializing);
@@ -307,6 +309,7 @@ partial class Browser : Ui {
                 // Never send an external URI to a system handler or log a launch argument.
                 e.Cancel=true;
                 if(hold||released||cancelledIntent||!PlayerLink(e.Uri)||Orbit.Isolated){blockedId=activeNavigation;return;}
+                bool authorized=false;
                 try{
                     if(!LaunchOrigin(e.InitiatingOrigin,core.Source,directIntent,e.IsUserInitiated)){
                         DirectResult="origin";Status.Text="Запуск не подтверждён. Откройте игру кнопкой «Играть» в карточке.";RevealPage();return;
@@ -329,7 +332,8 @@ partial class Browser : Ui {
                         if(!String.IsNullOrEmpty(why)){
                             blockedId=activeNavigation;if(directIntent)DirectResult="hold";RevealPage();Status.Text=why;Status.ToolTip=why;return;
                         }
-                        using(var dispatched=verified.Dispatch(e.Uri)){
+                        authorized=true;
+                        using(var dispatched=verified.Dispatch(e.Uri,Party)){
                             if(dispatched==null)throw new InvalidOperationException();
                             if(Dispatched!=null)Dispatched(dispatched.Id,LoadMeter.Key(dispatched));
                         }
@@ -338,7 +342,12 @@ partial class Browser : Ui {
                     DirectResult="sent";
                     LaunchNumber++;
                     if(OnPlayerRequest!=null&&GamePage)OnPlayerRequest();
-                }catch{blockedId=activeNavigation;DirectResult="failed";RevealPage();Status.Text="Проверьте доступность Player.";}
+                }catch(Exception ex){
+                    blockedId=activeNavigation;DirectResult="failed";
+                    if(authorized&&DispatchFailure!=null)DispatchFailure(ex is PlayerTarget.RefusedBeforeStart);
+                    RevealPage();Status.Text=ex is PlayerTarget.RefusedBeforeStart?
+                        "Условия изменились. Player не запускался.":"Проверьте доступность Player.";
+                }
             };
             core.DownloadStarting+=(s,e)=>{e.Cancel=true;Status.Text="Скачивание отключено";};
             if(fixture!=null)core.Navigate("https://orbit-fixture.invalid/games/index.html");else Go(destination);

@@ -13,7 +13,9 @@ partial class Orbit {
         if(!Headless||Demo||!Isolated||!IsTestRoot(Storage.Root))throw new InvalidOperationException();
         var beforeCpu=topCPU.Text;var beforeRam=topRAM.Text;var previous=notice.Text;
         var line=fiveLoad==null?null:fiveLoad.Text;
+        var previousWarning=warningBar.Visibility;
         try{
+            warningBar.Visibility=Visibility.Collapsed;
             topCPU.Text="18%";topRAM.Text="9,4 ГиБ";
             notice.Text="Пример интерфейса   ·   Вымышленные профили и показатели нагрузки";
             if(tab==FiveTab&&fiveLoad!=null)
@@ -27,6 +29,7 @@ partial class Orbit {
             }
             Shot(file);
         }finally{
+            warningBar.Visibility=previousWarning;
             topCPU.Text=beforeCpu;topRAM.Text=beforeRam;notice.Text=previous;
             if(fiveLoad!=null&&line!=null)fiveLoad.Text=line;
             if(tab=="Обзор")RefreshOverview();
@@ -122,6 +125,8 @@ partial class Orbit {
                 Storage.Place("123/456")==""&&Storage.Place(null)=="","Invalid IDs, domains and bare paths blocked");
             Check(Storage.NickOnly("1. Example_1")=="Example_1" && Storage.NickOnly("2) @Example2")=="Example2","Numbered nicknames");
             Check(Storage.NickOnly("1. Demo:PLACEHOLDER")==""&&Storage.Sensitive("Example\n2. Demo:PLACEHOLDER")&&!Storage.Sensitive("3. Demo"),"Reject whole credential paste");
+            Check(Storage.Place("https://www.roblox.com/games/1818?privateServerLinkCode=12345")==""&&
+                Storage.Sensitive("https://www.roblox.com/share?code=secret&type=Server"),"Private invites cannot silently become ordinary game launches");
             Check(Storage.Valid("Alex_001")&&!Storage.Valid("a:b"),"Names");
             data.ShowSkins=false;Draw();await Task.Delay(350);ExampleShot("empty.png");
             Check(data.Profiles.Count==0&&cards.Children.Count==3&&!tools.Children.Contains(searchFrame),"First-run onboarding stays local without a redundant search bar");
@@ -173,6 +178,7 @@ partial class Orbit {
             Save();
             await TogetherTests();
             await FiveTests();
+            await PartyTests();PartyInviteTests(Check);
             await FarmTests();
             Check(Storage.Load().Profiles.Count==6&&Storage.Load().Games[0].Id=="123","Saved and restored encrypted catalog");
             notice.Text=skinPreview?"Демонстрация интерфейса   ·   Пример с публичными миниатюрами Roblox и условными никами":"";

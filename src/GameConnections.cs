@@ -83,10 +83,13 @@ partial class Orbit {
         if(closedApp||plan!=run)return;
         queuePhase=code;
         run.Stopped=true;
-        if(run.Opened!=null&&reveal)run.Opened.RevealPage();
+        if(run.Opened!=null){
+            run.Opened.CancelAuto();
+            if(reveal)run.Opened.RevealPage();
+        }
         if(WindowState==WindowState.Minimized&&run.AutoHidden){run.AutoHidden=false;WindowState=WindowState.Normal;}
         notice.Text=reason;
-        RefreshFive();
+        if(tab==FiveTab||tab=="Вместе")Draw();else RefreshFive();
     }
     void HideForPlay(Journey run){
         if(testingMode||closedApp||!data.HideDuringPlay||!run.Fast||run.AutoHidden||WindowState==WindowState.Minimized)return;

@@ -18,13 +18,15 @@ partial class Orbit {
         return name+"   "+amount+"     ·     "+(valid?SizeMB(data.WS):"—")+"     /     "+(valid?SizeMB(data.Private):"—")+"     /     "+(valid?SizeMB(data.Commit):"—");
     }
     void UpdateResources(Players.Batch batch){
-        var info=String.Join(",",batch.Windows.Select(WindowKey))+"|"+
+        var info=String.Join(",",seen.Keys)+"|"+
             String.Join(",",batch.WithoutWindow.Select(WindowKey))+"|"+sessions.Count+"|"+webLife.Draining+"|"+playerDialogOpen;
-        if(resources==null||meter.SampleStamp!=resources.Stamp||resources.Signature!=info||!batch.Complete){
+        if(resources==null||meter.SampleStamp!=resources.Stamp||resources.Signature!=info||!batch.Complete||!resources.Complete){
             var dialogIds=new HashSet<int>();
             if(playerDialogOpen)foreach(var p in batch.Windows)if(PlayerDialog(p))dialogIds.Add(p.Id);
             bool known;var ids=webLife.Collect(out known);
-            resources=ResourceRead.Snapshot.Take(batch,dialogIds,ids,known&&!unverifiedExit,meter.SampleStamp,info);
+            var counters=meter.CurrentCounters;
+            resources=ResourceRead.Snapshot.Take(batch,dialogIds,ids,known&&!unverifiedExit,meter.SampleStamp,info,counters);
+            if(counters!=null&&!counters.Matches(meter.SampleStamp,seen))resources.Complete=false;
         }
         if(prevPool!=meter.Pool.Alert){
             prevPool=meter.Pool.Alert;

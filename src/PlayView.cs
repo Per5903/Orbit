@@ -46,13 +46,13 @@ partial class Orbit {
                     LoadMeter.IsIconic(handle)?PlayWindowState.Minimized:
                     p.Id==front?PlayWindowState.Foreground:
                     gameInFront?PlayWindowState.Background:PlayWindowState.Visible;
-                var r=new PlayReading{State=state,MemoryMB=p.WorkingSet64/1048576,Cpu=meter.CpuFor(key)};
+                var r=new PlayReading{State=state,Cpu=meter.CpuFor(key)};
                 ResourceRead.Bytes bytes;
-                if(resources!=null&&resources.Stamp==meter.SampleStamp&&resources.TryGame(key,out bytes)){
+                if(resources!=null&&resources.Complete&&resources.Stamp==meter.SampleStamp&&resources.TryGame(key,out bytes)){
                     r.MemoryMB=bytes.Resident/1048576;
                     r.CommitMB=bytes.Commit/1048576;
                     if(bytes.KnownPrivate)r.PrivateMB=bytes.Private/1048576;
-                }
+                }else r.MemoryMB=p.WorkingSet64/1048576;
                 playReadings[key]=r;
             }catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
         }

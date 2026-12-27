@@ -285,6 +285,9 @@ sealed class LoadMeter {
     long idleLast,totalLast;
     bool measured,hasBaseline;
     public long SampleStamp {get;private set;}
+    // Non-null only during an update which advanced the system counters.
+    // Ad-hoc UI refreshes cannot accidentally reuse a previous sample.
+    internal WindowCounters CurrentCounters {get;private set;}
     public bool PlayerCpuReady {get;private set;}
     public bool SystemFresh {get{return FreshAt(Stopwatch.GetTimestamp());}}
     internal bool FreshAt(long now){
@@ -341,42 +344,82 @@ sealed class LoadMeter {
         SampleStamp=stamp;idleLast=idle;totalLast=total;hasBaseline=countersOk;
         return true;
     }
-    public void Update(Process[] wins,bool eco,string extras,Dictionary<string,PlayPolicy.Decision> policy=null,bool readOnly=false){
+    // Reuse the monitor's raw sample. Its system and process rates must not be
+    // copied because the test has an independent baseline after the warm-up.
+    internal bool TryRecordTest(LoadMeter live,WindowCounters counters,IDictionary<string,int> windows){
+        if(live==null||live==this||counters==null||!live.FreshAt(counters.Stamp)||
+           !counters.Matches(live.SampleStamp,windows)||!live.hasBaseline||
+           hasBaseline&&(counters.Stamp<=SampleStamp||counters.Stamp-SampleStamp<PollTicks))return false;
+        if(!RecordSystem(counters.Stamp,PollTicks,live.FreeMB,live.TotalMB,live.idleLast,live.totalLast))return false;
+        CommitRoomMB=live.CommitRoomMB;
+        double cpu;long ws;bool ready;
+        counters.UpdateRates(rates,out cpu,out ws,out ready);
+        RamReady=true;UsedMB=ws/1048576;
+        PlayerCpuReady=ready&&Cpu>=0;
+        PlayerCpu=PlayerCpuReady?cpu:0;
+        return true;
+    }
+    public void Update(Process[] wins,bool eco,string extras,Dictionary<string,PlayPolicy.Decision> policy=null,bool readOnly=false,bool captureComplete=true){
         bool sample=ReadSystem(Stopwatch.GetTimestamp(),PollTicks);
+        CurrentCounters=sample?new WindowCounters(SampleStamp,wins.Length,captureComplete):null;
         if(sample)rates.Begin(SampleStamp);
         long playerBytes=0,extraBytes=0;
         PlayerCpu=0;Details.Clear();
-        bool complete=true;
+        var observedKeys=new string[wins.Length];
         var poolMembers=new List<PoolWatch.Member>();
         bool validPool=true;int poolFlags=0,ordinal=0;
-        if(!readOnly&&changed.Count>0){
-            int fg=ForegroundPid(GetForegroundWindow());
-            foreach(var p in wins){
-                try{
-                    string key=Key(p);PlayPolicy.Decision d;
-                    if(changed.ContainsKey(key)&&(key==GraceKey||p.Id==fg||policy!=null&&policy.TryGetValue(key,out d)&&d.Protected))
-                        Adjust(p,key,false);
-                }catch{}
-            }
+        bool restoring=!readOnly&&changed.Count>0;
+        int fg=restoring?ForegroundPid(GetForegroundWindow()):0;
+        for(int i=0;i<wins.Length;i++){
+            var p=wins[i];
+            string key=observedKeys[i]=Key(p);
+            if(!restoring)continue;
+            try{
+                PlayPolicy.Decision d;
+                if(changed.ContainsKey(key)&&(key==GraceKey||p.Id==fg||policy!=null&&policy.TryGetValue(key,out d)&&d.Protected))
+                    Adjust(p,key,false);
+            }catch{}
         }
+        // Validate the entire sample before applying any new restrictions. A
+        // permission or foreground check still uses fresh state inside Adjust.
+        if(sample)for(int i=0;i<wins.Length;i++){
+            WindowCounters.Reading ignored;
+            try{if(!CurrentCounters.Capture(i,wins[i].Id,observedKeys[i],out ignored))break;}
+            catch{break;}
+        }
+        bool trusted=captureComplete&&(!sample||CurrentCounters.Complete);
+        bool complete=trusted;
         foreach(var p in wins){
             int slot=ordinal++;
             try{
-                string key=Key(p);
+                string key=observedKeys[slot];
                 bool mini=IsIconic(p.MainWindowHandle);
                 string state="";
                 PlayPolicy.Decision d;
                 int expectedPool=0;
                 if(!readOnly){
-                    if(key==GraceKey){var removed=Adjust(p,key,false);state=removed==""?"Возврат без ограничений":removed;}
+                    if(!trusted){Adjust(p,key,false);}
+                    else if(key==GraceKey){var removed=Adjust(p,key,false);state=removed==""?"Возврат без ограничений":removed;}
                     else if(policy!=null&&policy.TryGetValue(key,out d)){
                         expectedPool=d.Economize?d.SharedCpu:0;
                         var result=Adjust(p,key,d.Economize,d.LowerMemory,d.SharedCpu);
                         state=d.Reason+(result.Length==0?"":"   ·   "+result);
                     }else {expectedPool=eco&&mini?SharedCpu:0;state=Adjust(p,key,eco&&mini);}
                 }
-                long bytes=p.WorkingSet64,mb=bytes/1048576;playerBytes+=bytes;
-                double cpu=sample?rates.Read(key,p.TotalProcessorTime.Ticks):rates.Cached(key);
+                long bytes;
+                double cpu;
+                if(sample){
+                    WindowCounters.Reading row;
+                    if(!CurrentCounters.TryGet(slot,p.Id,SampleStamp,out row)){
+                        complete=false;validPool=false;continue;
+                    }
+                    bytes=row.Memory.Resident;
+                    cpu=rates.Read(key,row.CpuTicks);
+                }else{
+                    bytes=p.WorkingSet64;
+                    cpu=rates.Cached(key);
+                }
+                long mb=bytes/1048576;playerBytes+=bytes;
                 if(cpu<0)complete=false;else PlayerCpu+=cpu;
                 if(expectedPool>0){
                     try{
@@ -392,13 +435,13 @@ sealed class LoadMeter {
                 Details[key]=mb+" МиБ    ·    CPU "+(cpu<0?"…":cpu.ToString("0.0")+"%")+(state!=""?"    ·    "+state:mini?"    ·    Свёрнуто":"");
             }catch{complete=false;validPool=false;}
         }
-        RamReady=Details.Count==wins.Length;
+        RamReady=trusted&&Details.Count==wins.Length;
         PoolComplete=validPool&&RamReady;
         PoolFlags=poolFlags;
         PoolSignature=PoolComplete?String.Join(",",poolMembers.Select(x=>x.Key+"="+x.Mask)):"?";
         Pool.Read(poolMembers,Environment.ProcessorCount,PoolComplete&&complete&&SystemFresh,SampleStamp);
         if(!readOnly&&changed.Count>0){
-            var active=new HashSet<string>(wins.Select(Key));
+            var active=new HashSet<string>(observedKeys);
             foreach(string k in changed.Keys.Where(x=>!active.Contains(x)).ToArray())RestoreOne(k);
         }
         if(sample||lastExtras!=extras){
@@ -434,9 +477,9 @@ sealed class LoadMeter {
             ExtraMB=extraBytes/1048576;
         }
         UsedMB=playerBytes/1048576;
-        PlayerCpuReady=complete&&Details.Count==wins.Length&&(wins.Length==0||Cpu>=0);
+        PlayerCpuReady=complete&&RamReady&&(wins.Length==0||Cpu>=0);
         if(!PlayerCpuReady)PlayerCpu=0;
-        Observe(String.Join(",",wins.Select(Key)),SampleStamp,PlayerCpuReady&&SystemFresh);
+        Observe(String.Join(",",observedKeys),SampleStamp,PlayerCpuReady&&SystemFresh);
     }
     public static string[] ParseNames(string names){
         return (names??"").Split(',').Select(x=>System.Text.RegularExpressions.Regex.Replace(x.Trim(),@"(?i)\.exe$",""))

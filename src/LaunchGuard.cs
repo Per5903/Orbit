@@ -42,7 +42,10 @@ partial class Orbit {
         if(!value&&playerDialogOpen){Warn("Сначала закройте сообщение Player. Затем подождите обновления списка окон.");return;}
         pausedByUser=value;
         if(value&&flight.Active)flight.Ambiguous();
-        if(value&&plan!=null&&plan.Fast&&plan.Opened!=null)plan.Opened.RevealPage();
+        if(value&&plan!=null&&plan.Fast){
+            plan.Stopped=true;
+            if(plan.Opened!=null){plan.Opened.CancelAuto();plan.Opened.RevealPage();}
+        }
         WakeQueue();
         if(skins!=null)skins.Paused=value;
         pauseEpoch++;

@@ -70,7 +70,7 @@ partial class Orbit {
         return connected&&online>=10&&age>=16?DirectStage.Advance:DirectStage.Wait;
     }
     bool StillCurrent(Journey run,Browser b,int index,int epoch){
-        return !closedApp&&plan==run&&run.Index==index&&run.Opened==b&&b.IsVisible&&!pausedByUser&&epoch==pauseEpoch&&!run.Stopped;
+        return !closedApp&&!closingPrompt&&plan==run&&run.Index==index&&run.Opened==b&&b.IsVisible&&!pausedByUser&&epoch==pauseEpoch&&!run.Stopped;
     }
     async void FollowDirect(Journey run,Browser b){
         if(testingMode||!run.Fast)return;
@@ -91,6 +91,14 @@ partial class Orbit {
                     StopDirect(run,"blocked",prefix+b.Status.Text,true);return;
                 }
                 if(!run.Requested){
+                    if(GuidedMember(run)){
+                        queuePhase="joining";
+                        if(!ExactWindows(run.Expected,stableKeys)||playerDialogOpen){
+                            StopDirect(run,"windows",prefix+"Состав окон изменился.",false);return;
+                        }
+                        if(t-start>=300){StopDirect(run,"timeout",prefix+"Проверьте страницу Roblox и продолжите вручную.",true);return;}
+                        continue;
+                    }
                     if(!b.Quiet){StopDirect(run,"user",prefix+"Проверьте страницу игры или вход в Roblox.",false);return;}
                     if(!ExactWindows(run.Expected,stableKeys)||flight.Pending||playerDialogOpen){
                         StopDirect(run,"windows",prefix+"Изменился состав окон. Проверьте Player.",false);return;
@@ -142,6 +150,7 @@ partial class Orbit {
                 notice.Text=prefix+(flight.Active?"Ждём окно Player…":link!=null&&link.Evidence.Connected?"Сервер принял подключение. Проверяем связь…":"Ждём подключения к выбранной игре…");
                 if(state==DirectStage.Advance){
                     if(!goodSnapshot||t-snapshotAt>3.5||!IsEnabled||!b.IsEnabled)continue;
+                    if(run.GroupRun&&!PartyConnectionReady(run,candidate))continue;
                     AdvanceJourney(run,b,true);
                     if(run.Opened==b)StopDirect(run,"binding",prefix+"Проверьте подпись окна.",true);
                     return;
